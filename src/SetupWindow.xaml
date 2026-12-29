@@ -1,0 +1,12 @@
+<Window x:Class="HeadsetStudio.SetupWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Headset Studio Setup" Width="480" SizeToContent="Height" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen" FontFamily="{StaticResource UiFont}" FontSize="15" Foreground="{StaticResource Text}" Background="{StaticResource Plate}" UseLayoutRounding="True" Icon="app.ico">
+  <StackPanel x:Name="Body" Margin="28,22,28,26">
+    <Border Style="{StaticResource Display}" Padding="18,14,20,16"><StackPanel Orientation="Horizontal"><Image Source="app.ico" Width="60" Height="60" Margin="0,0,16,0" RenderOptions.BitmapScalingMode="HighQuality"/><StackPanel VerticalAlignment="Center"><TextBlock x:Name="VersionText" Style="{StaticResource ReadoutName}"/><TextBlock Text="Headset Studio" Style="{StaticResource Readout}" FontSize="30"/></StackPanel></StackPanel></Border>
+    <TextBlock x:Name="Message" TextWrapping="Wrap" LineHeight="21" Margin="0,18,0,18" Text="Volume, EQ, virtual 7.1, noise reduction and mic effects for your headset."/>
+    <StackPanel x:Name="Options">
+      <CheckBox x:Name="Startup" IsChecked="True" Style="{StaticResource Switch}" Margin="0,0,0,14" Content="Start with Windows (for your Discord mic)"/>
+      <CheckBox x:Name="Desktop" IsChecked="True" Style="{StaticResource Switch}" Content="Add a desktop shortcut"/>
+    </StackPanel>
+    <Button x:Name="Go" Style="{StaticResource Main}" Content="Install" Click="Go_Click" IsDefault="True" Margin="0,24,0,0" Height="52" FontSize="17"/>
+  </StackPanel>
+</Window>

@@ -1,0 +1,60 @@
+# How it works
+
+## PC sound: EQ and 7.1
+
+```mermaid
+flowchart LR
+  G[Games, music, Discord] --> V[Spare speaker, muted]
+  V -->|recorded before the mute| S[7.1] --> E[EQ] --> L[Limiter] --> H[Your headset]
+```
+
+Windows has no simple way to change what other programs play. So the app makes a speaker you don't use the default one, mutes it, records what programs play there, and plays the processed sound to your headset.
+
+- **Real 7.1 needs a speaker with 8 channels.** FxSound's virtual speaker has them. While 7.1 is on, the app switches it to 8 channels, then puts it back.
+- On a stereo speaker, 7.1 only spreads what differs between left and right. Voices and bass stay in the middle.
+- Turning EQ and 7.1 off, or quitting, restores your default speaker, its volume and its mute. After a crash, the next start does it.
+
+## Microphone
+
+```mermaid
+flowchart LR
+  M[Headset mic] --> N[Noise reduction] --> F[Mic effect] --> B[Boost for quiet mics] --> C[VB-CABLE] --> D[Discord or your game]
+```
+
+### Noise reduction
+
+1. **Steady noise is subtracted** at each frequency: whatever has been there for the last second or so without a break, like a fan.
+2. **A gate opens only for you.** Sound has to have a pitch, be close to your taught loudness, and have the bass of a voice near the mic. A clap, a click or a phone's small speaker has almost no bass. The less it has, the louder it must be to get in.
+3. **A loud, thin sound right after a word shuts the gate at once**, because that's a clap, not the end of the word.
+
+It listens about 50 ms ahead, so the gate is open before your word starts.
+
+### Mic effects
+
+Each effect is one line in [`Presets.cs`](../src/Presets.cs). To add your own, copy a line and change its name and numbers:
+
+```csharp
+new("Demon", Semitones: -5, Drive: 2.5f) { Harmony = -12, HarmonyMix = 0.9f, Reverb = 0.25f, RoomSize = 1.2f },
+```
+
+## The code
+
+| File in `src` | What it does |
+|---|---|
+| `Engine.cs` | Chooses devices, decides which streams run, restores your sound afterwards |
+| `Pipeline.cs` | Real-time recording and playback, and correcting for devices whose clocks drift apart |
+| `Dsp.cs` | EQ, limiter, 7.1, noise reduction and mic effects |
+| `Demo.cs` | The 7.1 footsteps |
+| `Presets.cs` | EQ and mic effect presets |
+| `Wasapi.cs`, `VolumeLink.cs` | Windows audio calls, written by hand |
+| `MainWindow.xaml`, `Controls.cs`, `App.xaml` | The window, the knobs and the look |
+| `Settings.cs`, `Paths.cs` | Saved settings, and every file and registry location used |
+| `Installer.cs`, `SetupWindow.xaml` | Install, update and uninstall |
+
+Settings are in `%APPDATA%\Headset Studio`, and the app is in `%LOCALAPPDATA%\Programs\Headset Studio`. The app never goes online by itself.
+
+## Tests
+
+`dotnet run --project tests -c Release` checks the sound code without an audio device. More checks run with options after `--`, such as `--idle` for processor use. Read [`tests/Program.cs`](../tests/Program.cs) first: some options use your real speakers and mic, and a few change their settings.
+
+To try installing without touching a real copy, set `HEADSETSTUDIO_TEST` to an empty folder. Files, registry names and shortcuts all move there.

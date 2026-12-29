@@ -1,0 +1,108 @@
+<Window x:Class="HeadsetStudio.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="clr-namespace:HeadsetStudio"
+        Title="Headset Studio" Icon="app.ico" Width="980" Height="720" MinWidth="900" MinHeight="690" Background="{StaticResource Plate}" Foreground="{StaticResource Text}"
+        FontFamily="{StaticResource UiFont}" FontSize="15" UseLayoutRounding="True" SnapsToDevicePixels="True" WindowStartupLocation="CenterScreen">
+  <Grid x:Name="Root" Background="Transparent" ClipToBounds="True">
+    <Grid Margin="28,16,28,20">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+
+      <DockPanel Margin="2,0,2,10"><TextBlock x:Name="DeviceName" DockPanel.Dock="Right" Style="{StaticResource Label}" VerticalAlignment="Bottom"/><Button x:Name="UpdateButton" DockPanel.Dock="Right" Style="{StaticResource Main}" Visibility="Collapsed" Click="Update_Click" ToolTip="Closes the app for a few seconds, so your EQ and mic pause" Height="32" Padding="16,0" Margin="0,0,18,0" VerticalAlignment="Center"/><Image Source="app.ico" Width="32" Height="32" Margin="0,0,11,0" RenderOptions.BitmapScalingMode="HighQuality"/><TextBlock Text="Headset Studio" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/></DockPanel>
+
+      <!-- The display: what is on right now, on every page -->
+      <Border Grid.Row="1" Style="{StaticResource Display}" Padding="20,11,20,12">
+        <StackPanel>
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="1.5*"/><ColumnDefinition/><ColumnDefinition Width="1.2*"/></Grid.ColumnDefinitions>
+            <StackPanel><TextBlock Style="{StaticResource ReadoutName}" Text="7.1"/><TextBlock x:Name="Bar71" Style="{StaticResource Readout}"/></StackPanel>
+            <StackPanel Grid.Column="1"><TextBlock Style="{StaticResource ReadoutName}" Text="EQ"/><TextBlock x:Name="BarEq" Style="{StaticResource Readout}"/></StackPanel>
+            <StackPanel Grid.Column="2"><TextBlock Style="{StaticResource ReadoutName}" Text="ENC"/><TextBlock x:Name="BarEnc" Style="{StaticResource Readout}"/></StackPanel>
+            <StackPanel Grid.Column="3"><TextBlock Style="{StaticResource ReadoutName}" Text="Voice"/><TextBlock x:Name="BarVoice" Style="{StaticResource Readout}"/></StackPanel></Grid>
+          <TextBlock x:Name="Status" Foreground="{StaticResource GlowDim}" FontSize="14" TextWrapping="Wrap" MinHeight="17" Margin="0,7,0,0"/>
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Row="2" Style="{StaticResource Cut}" VerticalAlignment="Bottom" Margin="0,0,0,14"/>
+      <UniformGrid Grid.Row="2" Rows="1" Margin="0,14,-8,24">
+        <RadioButton x:Name="NavVolume" Style="{StaticResource Key}" GroupName="Nav" Content="Volume" IsChecked="True" Checked="Nav_Checked"/>
+        <RadioButton x:Name="NavEq" Style="{StaticResource Key}" GroupName="Nav" Content="EQ" Checked="Nav_Checked"/>
+        <RadioButton x:Name="NavSurround" Style="{StaticResource Key}" GroupName="Nav" Content="Virtual 7.1" Checked="Nav_Checked"/>
+        <RadioButton x:Name="NavMic" Style="{StaticResource Key}" GroupName="Nav" Content="Mic Effect" Checked="Nav_Checked"/>
+        <RadioButton x:Name="NavSettings" Style="{StaticResource Key}" GroupName="Nav" Content="Settings" Checked="Nav_Checked"/>
+      </UniformGrid>
+
+      <Grid x:Name="PageVolume" Grid.Row="3">
+        <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <UniformGrid Rows="1">
+          <DockPanel Margin="0,8,0,14"><TextBlock DockPanel.Dock="Top" Style="{StaticResource H2}" Text="Headphone" HorizontalAlignment="Center"/><TextBlock DockPanel.Dock="Bottom" Text="{Binding Value, ElementName=HeadVol, StringFormat={}{0:0}%}" FontSize="26" HorizontalAlignment="Center"/>
+            <l:Dial x:Name="HeadVol" Maximum="100" MaxHeight="230" Margin="10,8" ToolTip="Drag up or down, or scroll" AutomationProperties.Name="Headphone volume" ValueChanged="HeadVol_Changed"/></DockPanel>
+          <Grid><Border Style="{StaticResource CutUp}" Margin="0,8,0,14"/>
+            <DockPanel Margin="0,8,0,14"><TextBlock DockPanel.Dock="Top" Style="{StaticResource H2}" Text="Microphone" HorizontalAlignment="Center"/><TextBlock DockPanel.Dock="Bottom" Text="{Binding Value, ElementName=MicVol, StringFormat={}{0:0}%}" FontSize="26" HorizontalAlignment="Center"/>
+              <l:Dial x:Name="MicVol" Maximum="100" MaxHeight="230" Margin="10,8" ToolTip="Drag up or down, or scroll" AutomationProperties.Name="Microphone volume" ValueChanged="MicVol_Changed"/></DockPanel></Grid>
+          <Grid><Border Style="{StaticResource CutUp}" Margin="0,8,0,14"/>
+            <DockPanel Margin="0,8,0,14"><TextBlock DockPanel.Dock="Top" Style="{StaticResource H2}" Text="Noise reduction" HorizontalAlignment="Center"/>
+              <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center"><TextBlock Text="{Binding Value, ElementName=EncSlider, StringFormat={}{0:0}%}" FontSize="26"/><CheckBox x:Name="EncSwitch" Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="16,0,-12,0" AutomationProperties.Name="Noise reduction" Checked="Enc_Click" Unchecked="Enc_Click"/></StackPanel>
+              <l:Dial x:Name="EncSlider" Maximum="100" MaxHeight="230" Margin="10,8" ToolTip="Drag up or down, or scroll" AutomationProperties.Name="Noise reduction strength" ValueChanged="EncSlider_Changed"/></DockPanel></Grid>
+        </UniformGrid>
+        <Border Grid.Row="1" Style="{StaticResource Cut}"/>
+        <DockPanel Grid.Row="2" Margin="0,14,0,0">
+          <Button x:Name="TeachButton" Style="{StaticResource Main}" Click="Teach_Click" AutomationProperties.Name="Teach my voice"><StackPanel Orientation="Horizontal"><Ellipse Width="11" Height="11" Fill="{StaticResource Record}" Margin="0,0,9,0"/><TextBlock Text="Teach my voice"/></StackPanel></Button>
+          <CheckBox x:Name="MonitorSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" VerticalAlignment="Center" Content="Hear my own mic" Checked="Monitor_Click" Unchecked="Monitor_Click"/>
+          <TextBlock x:Name="TeachText" Style="{StaticResource Label}" VerticalAlignment="Center" Margin="18,0,24,0"/>
+        </DockPanel>
+      </Grid>
+
+      <DockPanel x:Name="PageEq" Grid.Row="3" Visibility="Collapsed">
+        <DockPanel DockPanel.Dock="Top" Margin="0,2,0,4"><CheckBox x:Name="EqSwitch" Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="0,0,24,8" Content="Equalizer" Checked="Eq_Click" Unchecked="Eq_Click"/><WrapPanel x:Name="EqPresets" HorizontalAlignment="Right" Margin="0,0,-8,0"/></DockPanel>
+        <Border Style="{StaticResource Display}" Padding="14,12,12,8">
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="48"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Grid Margin="0,24,0,26"><TextBlock Text="+12 dB" Style="{StaticResource ReadoutName}"/><TextBlock Text="0" VerticalAlignment="Center" Style="{StaticResource ReadoutName}"/><TextBlock Text="-12 dB" VerticalAlignment="Bottom" Style="{StaticResource ReadoutName}"/></Grid>
+            <UniformGrid x:Name="EqBands" Grid.Column="1" Rows="1"/></Grid></Border>
+      </DockPanel>
+
+      <Grid x:Name="PageSurround" Grid.Row="3" Visibility="Collapsed" Margin="0,2,0,0">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
+        <Border Style="{StaticResource Display}" Padding="12"><Viewbox><Canvas x:Name="Stage" Width="440" Height="330"/></Viewbox></Border>
+        <ScrollViewer Grid.Column="1" Margin="24,0,0,0" VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel>
+          <CheckBox x:Name="SurroundSwitch" Style="{StaticResource Switch}" Content="Virtual surround" Margin="0,4,0,0" Checked="Surround_Click" Unchecked="Surround_Click"/>
+          <TextBlock x:Name="SurroundText" Style="{StaticResource Label}" Margin="0,12,0,0"/>
+          <StackPanel x:Name="Speaker71"><Border Style="{StaticResource Cut}" Margin="0,16"/>
+            <TextBlock x:Name="Speaker71Text" Style="{StaticResource Label}" Margin="0,0,0,12" Text="Real 7.1 needs an 8-channel speaker. It's included: click the button and allow the Windows prompt."/>
+            <Button x:Name="Speaker71Button" Style="{StaticResource Main}" Content="Install 7.1 speaker" Click="Speaker71_Click"/></StackPanel>
+          <Border Style="{StaticResource Cut}" Margin="0,16"/>
+          <TextBlock Style="{StaticResource H2}" Text="Room size" Margin="0,0,0,10"/><UniformGrid x:Name="Rooms" Rows="1" Margin="0,0,-8,0"/>
+          <Border Style="{StaticResource Cut}" Margin="0,8,0,16"/>
+          <Button x:Name="DemoButton" Style="{StaticResource Main}" Content="Play demo" Click="Demo_Click"/>
+          <TextBlock Style="{StaticResource Label}" Margin="0,10,0,0" Text="Footsteps walk around you once. Click any speaker to hear just that one."/>
+        </StackPanel></ScrollViewer>
+      </Grid>
+
+      <DockPanel x:Name="PageMic" Grid.Row="3" Visibility="Collapsed" Margin="0,2,0,0">
+        <DockPanel DockPanel.Dock="Top" Margin="100,0,0,12"><ContentControl x:Name="NormalVoice" Focusable="False"/><CheckBox x:Name="MonitorSwitch2" Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="24,0,0,0" Content="Hear my own mic" Checked="Monitor_Click" Unchecked="Monitor_Click"/></DockPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="Voices"/></ScrollViewer>
+      </DockPanel>
+
+      <ScrollViewer x:Name="PageSettings" Grid.Row="3" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,2,0,0">
+        <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="56"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <StackPanel>
+            <TextBlock Style="{StaticResource H2}" Text="Devices" Margin="0,0,0,10"/>
+            <TextBlock Style="{StaticResource Label}" Text="Headset"/><ComboBox x:Name="HeadsetBox" AutomationProperties.Name="Headset" Margin="0,4,0,12" SelectionChanged="Device_Changed"/>
+            <TextBlock Style="{StaticResource Label}" Text="Headset microphone"/><ComboBox x:Name="MicBox" AutomationProperties.Name="Headset microphone" Margin="0,4,0,12" SelectionChanged="Device_Changed"/>
+            <TextBlock Style="{StaticResource Label}" Text="Sound route while EQ or 7.1 is on (this output is muted)"/><ComboBox x:Name="VirtualBox" AutomationProperties.Name="Sound route" Margin="0,4,0,20" SelectionChanged="Device_Changed"/>
+            <CheckBox x:Name="StartupSwitch" Style="{StaticResource Switch}" Content="Start with Windows" Checked="Startup_Click" Unchecked="Startup_Click" Margin="0,0,0,14"/>
+            <CheckBox x:Name="TraySwitch" Style="{StaticResource Switch}" Content="Stay in the tray when I close the window" Checked="Tray_Click" Unchecked="Tray_Click"/></StackPanel>
+          <Border Grid.Column="1" Style="{StaticResource CutUp}" HorizontalAlignment="Center"/>
+          <StackPanel Grid.Column="2">
+            <TextBlock Style="{StaticResource H2}" Text="Virtual mic for Discord and games" Margin="0,0,0,8"/>
+            <TextBlock x:Name="CableText" Style="{StaticResource Label}"/>
+            <Button x:Name="CableButton" Style="{StaticResource Main}" Content="Install VB-CABLE" Click="Cable_Click" HorizontalAlignment="Left" Margin="0,14,0,0"/>
+            <Border Style="{StaticResource Cut}" Margin="0,20"/>
+            <TextBlock Style="{StaticResource H2}" Text="Updates" Margin="0,0,0,8"/>
+            <TextBlock x:Name="UpdateText" Style="{StaticResource Label}"/>
+            <TextBlock Style="{StaticResource Label}" Margin="0,6,0,0"><Hyperlink Click="Releases_Click" Foreground="{StaticResource Glow}">All versions on GitHub</Hyperlink></TextBlock>
+            <Border Style="{StaticResource Cut}" Margin="0,20"/>
+            <TextBlock Style="{StaticResource H2}" Text="Credits" Margin="0,0,0,8"/>
+            <TextBlock Style="{StaticResource Label}">VB-CABLE is a separate program by VB-Audio (www.vb-cable.com). It is donationware, all participations are welcome. <Hyperlink Click="CableSite_Click" Foreground="{StaticResource Glow}">Website and donations</Hyperlink></TextBlock>
+            <TextBlock Style="{StaticResource Label}" Margin="0,10,0,0">The 7.1 speaker is the driver from the FxSound project (AGPL-3.0). <Hyperlink Click="FxSoundSite_Click" Foreground="{StaticResource Glow}">Source and license</Hyperlink></TextBlock></StackPanel>
+        </Grid>
+      </ScrollViewer>
+    </Grid>
+  </Grid>
+</Window>

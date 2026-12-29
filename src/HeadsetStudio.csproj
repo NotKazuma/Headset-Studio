@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>embedded</DebugType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Version>1.12.0</Version>
+    <Product>Headset Studio</Product>
+    <AssemblyTitle>Headset Studio</AssemblyTitle>
+    <Copyright>Copyright (c) 2026 NotKazuma</Copyright>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- WinForms is only used for the tray icon; keep its names out of the WPF code. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Resource Include="app.ico" />
+    <!-- Optional: driver packages for a private build. Their licenses don't clearly allow shipping them in a public one, so
+         they aren't in the repository. Without them, the install buttons open the official download pages. -->
+    <EmbeddedResource Condition="Exists('VBCABLE_Driver_Pack46.zip')" Include="VBCABLE_Driver_Pack46.zip" LogicalName="vbcable.zip" />
+    <EmbeddedResource Condition="Exists('FxSound_Driver_14.1.zip')" Include="FxSound_Driver_14.1.zip" LogicalName="fxsound.zip" />
+  </ItemGroup>
+</Project>

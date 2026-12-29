@@ -1,0 +1,12 @@
+# Build output
+bin/
+obj/
+publish/
+dist/
+testbuild/
+
+# Generated test recordings
+voices/
+
+# Optional driver packages for private builds. Never publish these: see THIRD-PARTY-NOTICES.md
+*.zip

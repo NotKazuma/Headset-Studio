@@ -1,0 +1,44 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write # only used to publish a release, when a version tag is pushed
+    env:
+      IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check the sound code
+        run: dotnet run --project tests -c Release
+
+      - name: Build the setup
+        run: |
+          dotnet publish src -c Release -o publish
+          Move-Item publish/HeadsetStudio.exe publish/HeadsetStudio-Setup.exe
+
+      - name: Publish the release
+        if: env.IS_RELEASE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $file = "publish/HeadsetStudio-Setup.exe"
+          $version = "v" + ((Get-Item $file).VersionInfo.FileVersion -replace '\.0$', '')
+          if ($version -ne $tag) { throw "The tag is $tag but the app says $version" }
+          $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+          "$hash  HeadsetStudio-Setup.exe" | Set-Content publish/SHA256.txt
+          gh release create $tag $file publish/SHA256.txt --title "Headset Studio $($tag.TrimStart('v'))" --notes-file "docs/releases/$tag.md" --verify-tag
