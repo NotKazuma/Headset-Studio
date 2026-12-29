@@ -22,7 +22,7 @@
 | | |
 |---|---|
 | ![The 7.1 page while the demo plays the right side speaker](docs/img/surround.png) | ![The equalizer with the Gaming preset](docs/img/eq.png) |
-| ![The mic effects, grouped by kind](docs/img/mic-effects.png) | |
+| ![The mic effects, grouped by kind](docs/img/mic-effects.png) | ![The Settings page: devices, virtual mic and updates](docs/img/settings.png) |
 
 ## Install
 
