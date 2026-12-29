@@ -34,6 +34,8 @@ public class Settings
 
     public bool CloseToTray { get; set; } = true;
     public bool TrayTipShown { get; set; }
+    /// Whether to ask GitHub for new versions.
+    public bool CheckOnline { get; set; } = true;
 
     public static Settings Load()
     {

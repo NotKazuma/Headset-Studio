@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Windows;
 using Microsoft.Win32;
 namespace HeadsetStudio;
@@ -52,7 +54,7 @@ public static class Installer
         k.SetValue("Publisher", "Headset Studio");
         k.SetValue("DisplayIcon", Paths.InstalledExe);
         k.SetValue("InstallLocation", Paths.InstallDir);
-        k.SetValue("InstallSource", self); // where Updater looks for the next version
+        if (!self.Equals(Paths.DownloadedSetup, StringComparison.OrdinalIgnoreCase)) k.SetValue("InstallSource", self); // where Updater looks for the next version
         k.SetValue("UninstallString", $"\"{Paths.InstalledExe}\" --uninstall");
         k.SetValue("QuietUninstallString", $"\"{Paths.InstalledExe}\" --uninstall --quiet");
         k.SetValue("EstimatedSize", (int)(new FileInfo(Paths.InstalledExe).Length / 1024), RegistryValueKind.DWord);
@@ -99,7 +101,7 @@ public static class Installer
             var engine = new Engine(Settings.Load());
             try { engine.FindDevices(); engine.EndReroute(); } catch (COMException) { }
         }
-        File.Delete(Paths.StartMenuLink); File.Delete(Paths.DesktopLink);
+        File.Delete(Paths.StartMenuLink); File.Delete(Paths.DesktopLink); Updater.CleanUp();
         Paths.SetStartWithWindows(false, "");
         Registry.CurrentUser.DeleteSubKeyTree(Paths.UninstallKey, false);
         if (!quiet && File.Exists(Paths.SettingsFile) && MessageBox.Show("Delete your saved settings, custom EQs and voice recording too?", "Headset Studio", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
@@ -115,24 +117,71 @@ public static class Installer
     }
 }
 
-/// Finds a newer version in the setup file this copy was installed from. It never goes online.
+/// Finds newer versions in two places: the setup file this copy was installed from, and the releases on GitHub.
 public static class Updater
 {
+    public const string Releases = "https://github.com/NotKazuma/Headset-Studio/releases";
+    /// Null while testing, unless the test brings its own site.
+    static readonly string? Site = Paths.TestRoot == null ? Releases : Environment.GetEnvironmentVariable("HEADSETSTUDIO_TEST_SITE");
+    static readonly Lazy<HttpClient> Web = new(() =>
+    {
+        var web = new HttpClient { Timeout = TimeSpan.FromMinutes(3), MaxResponseContentBufferSize = 200_000_000 };
+        web.DefaultRequestHeaders.UserAgent.ParseAdd("HeadsetStudio");
+        return web;
+    });
+
     public static readonly Version Current = typeof(Updater).Assembly.GetName().Version!;
+    public static bool CanGoOnline => Site != null;
     public static string? SetupFile { get { using var k = Registry.CurrentUser.OpenSubKey(Paths.UninstallKey); return k?.GetValue("InstallSource") as string; } }
 
     /// The version waiting in the setup file, or null if the file is missing or isn't this app's setup.
-    public static Version? Waiting()
+    public static Version? Waiting() => SetupFile is { } file ? VersionOf(file) : null;
+
+    static Version? VersionOf(string file)
     {
         try
         {
-            if (SetupFile is not { } file || !File.Exists(file)) return null;
+            if (!File.Exists(file)) return null;
             var v = FileVersionInfo.GetVersionInfo(file);
-            return v.ProductName == "Headset Studio" && v.FileVersion != null ? new(v.FileMajorPart, v.FileMinorPart, v.FileBuildPart, v.FilePrivatePart) : null;
+            return v.ProductName == "Headset Studio" && v.FileVersion != null ? new(v.FileMajorPart, v.FileMinorPart, v.FileBuildPart) : null;
         }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException) { return null; }
     }
 
+    /// The newest version on GitHub, or null if it can't be reached. The "latest" page forwards to one named after its
+    /// version, so nothing has to be downloaded to find out.
+    public static async Task<Version?> Online()
+    {
+        try
+        {
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            using var ask = new HttpRequestMessage(HttpMethod.Head, Site + "/latest");
+            using var page = await Web.Value.SendAsync(ask, stop.Token);
+            return page.IsSuccessStatusCode && Version.TryParse(page.RequestMessage!.RequestUri!.Segments[^1].TrimStart('v'), out var v) && v is { Build: >= 0, Revision: < 0 } ? v : null;
+        }
+        catch (Exception x) when (x is HttpRequestException or OperationCanceledException) { return null; }
+    }
+
+    /// Downloads that version's setup and makes sure it arrived whole. Nothing is saved to disk before its checksum matches.
+    public static async Task<string> Download(Version version)
+    {
+        var from = $"{Site}/download/v{version}/";
+        var setup = await Web.Value.GetByteArrayAsync(from + "HeadsetStudio-Setup.exe");
+        var sum = await Web.Value.GetStringAsync(from + "SHA256.txt");
+        if (!sum.StartsWith(Convert.ToHexString(SHA256.HashData(setup)), StringComparison.OrdinalIgnoreCase)) throw new IOException("The download was damaged.");
+        Directory.CreateDirectory(Paths.InstallDir);
+        await File.WriteAllBytesAsync(Paths.DownloadedSetup, setup);
+        if (VersionOf(Paths.DownloadedSetup) != version) throw new IOException("The download is a different version than expected.");
+        return Paths.DownloadedSetup;
+    }
+
+    /// Removes the last downloaded setup. Right after an update it may still be running, so a later call gets it.
+    public static void CleanUp()
+    {
+        try { if (File.Exists(Paths.DownloadedSetup)) File.Delete(Paths.DownloadedSetup); }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException) { }
+    }
+
     /// The setup closes this app once it is running, so a broken setup file leaves everything as it was.
-    public static void Start() => Process.Start(new ProcessStartInfo(SetupFile!, "--update") { UseShellExecute = false })?.Dispose();
+    public static void Start(string setup) => Process.Start(new ProcessStartInfo(setup, "--update") { UseShellExecute = false })?.Dispose();
 }

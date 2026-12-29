@@ -51,25 +51,73 @@ public partial class MainWindow : Window
         updateTimer.Tick += (_, _) => { if (IsVisible) CheckForUpdate(); };
         updateTimer.Start();
         DarkTitle.Apply(this);
-        loading = true; TraySwitch.IsChecked = s.CloseToTray; StartupSwitch.IsChecked = Paths.StartsWithWindows; loading = false;
+        loading = true; TraySwitch.IsChecked = s.CloseToTray; OnlineSwitch.IsChecked = s.CheckOnline; StartupSwitch.IsChecked = Paths.StartsWithWindows; loading = false;
     }
 
     // ---- Updates
     readonly DispatcherTimer updateTimer = new() { Interval = TimeSpan.FromSeconds(20) };
+    Version? online;      // the newest version on GitHub
+    bool? reached;        // whether GitHub answered; null if it hasn't been asked
+    DateTime askAgain;    // when to ask GitHub next
+    bool updating;
     async void CheckForUpdate()
     {
-        var waiting = await Task.Run(Updater.Waiting); // a sleeping drive must not freeze the window
-        bool newer = waiting > Updater.Current;
-        UpdateButton.Visibility = newer ? Visibility.Visible : Visibility.Collapsed;
-        UpdateButton.IsEnabled = true;
-        UpdateButton.Content = "Update to " + waiting?.ToString(3);
-        UpdateText.Text = $"You have version {Updater.Current.ToString(3)}. " + (newer ? $"Version {waiting!.ToString(3)} is ready: click Update at the top." : waiting != null ? "It's the newest one." : "To update, download the next setup and run it.");
+        if (updating) return;
+        var file = await Task.Run(() => { Updater.CleanUp(); return Updater.Waiting(); }); // a sleeping drive must not freeze the window
+        bool ask = s.CheckOnline && Updater.CanGoOnline;
+        if (ask && DateTime.UtcNow >= askAgain)
+        {
+            if (reached == null) ShowUpdate(file);
+            askAgain = DateTime.UtcNow.AddHours(6);
+            var found = await Updater.Online();
+            if (!s.CheckOnline) return; // switched off while waiting
+            reached = found != null; online = found ?? online;
+            if (found == null) askAgain = DateTime.UtcNow.AddMinutes(10);
+        }
+        ShowUpdate(file);
     }
-    void Update_Click(object o, RoutedEventArgs e)
+
+    /// The version the button offers, and whether it has to be downloaded.
+    (Version Version, bool Download)? offer;
+    void ShowUpdate(Version? file)
     {
-        UpdateButton.IsEnabled = false; UpdateButton.Content = "Updating..."; updateTimer.Stop(); updateTimer.Start(); // if it fails, the next check brings the button back
-        try { Updater.Start(); }
-        catch (Exception x) when (x is System.ComponentModel.Win32Exception or IOException) { Status.Text = "Couldn't start the update: " + x.Message; CheckForUpdate(); }
+        if (updating) return;
+        bool download = online != null && (file == null || online > file);
+        var newest = download ? online : file;
+        var current = new Version(Updater.Current.ToString(3));
+        offer = newest > current ? (newest, download) : null;
+        UpdateButton.Visibility = offer != null ? Visibility.Visible : Visibility.Collapsed;
+        UpdateButton.IsEnabled = true;
+        UpdateButton.Content = "Update to " + newest;
+        UpdateText.Text = $"You have version {current}. " + (offer != null ? $"Version {newest} is ready: click Update at the top."
+            : !s.CheckOnline || !Updater.CanGoOnline ? "To update, download the next setup and run it."
+            : reached == null ? "Looking for a newer one..." : reached == true ? "It's the newest one." : "GitHub can't be reached right now, so the app will try again later.");
+    }
+
+    async void Update_Click(object o, RoutedEventArgs e)
+    {
+        if (updating || offer is not { } next) return;
+        updating = true; UpdateButton.IsEnabled = false;
+        try
+        {
+            if (next.Download) UpdateButton.Content = "Downloading...";
+            var setup = next.Download ? await Updater.Download(next.Version) : Updater.SetupFile!;
+            UpdateButton.Content = "Updating...";
+            Updater.Start(setup);
+            await Task.Delay(TimeSpan.FromSeconds(20)); // the setup closes this app long before; if not, bring the button back
+        }
+        catch (Exception x) when (x is System.Net.Http.HttpRequestException or OperationCanceledException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show("The update didn't work, so nothing was changed. " + (x is OperationCanceledException or System.Net.Http.HttpRequestException ? "The download didn't finish. Check your internet connection, or try again later." : x.Message), "Headset Studio");
+        }
+        updating = false; CheckForUpdate();
+    }
+
+    void Online_Click(object o, RoutedEventArgs e)
+    {
+        if (loading) return;
+        s.CheckOnline = OnlineSwitch.IsChecked == true; online = null; reached = null; askAgain = default;
+        Apply(); CheckForUpdate();
     }
 
     bool quitting;
@@ -342,7 +390,7 @@ public partial class MainWindow : Window
     static void Open(string site) => Process.Start(new ProcessStartInfo(site) { UseShellExecute = true })?.Dispose();
     void FxSoundSite_Click(object o, RoutedEventArgs e) => Open("https://github.com/fxsound2/fxsound-app");
     void CableSite_Click(object o, RoutedEventArgs e) => Open("https://vb-audio.com/Cable/");
-    void Releases_Click(object o, RoutedEventArgs e) => Open("https://github.com/NotKazuma/Headset-Studio/releases");
+    void Releases_Click(object o, RoutedEventArgs e) => Open(Updater.Releases);
 
     public void SavePages(string dir)
     {

@@ -32,7 +32,7 @@
 
 Windows SmartScreen may warn you, because the setup isn't signed. Choose *More info*, then *Run anyway*, or [build it yourself](#build-from-source).
 
-To update, run a newer setup. Your settings are kept.
+**Updates:** when a new version is out, an *Update* button appears at the top of the app. One click downloads it, checks it and installs it, and your settings are kept. The app asks GitHub about every 6 hours while its window is open, and sends nothing about you or your PC beyond what any web request does. You can turn this off in Settings. Version 1.12.0 can't do this yet, so update that one by running the new setup.
 
 ### Two free extras
 

@@ -51,10 +51,20 @@ new("Demon", Semitones: -5, Drive: 2.5f) { Harmony = -12, HarmonyMix = 0.9f, Rev
 | `Settings.cs`, `Paths.cs` | Saved settings, and every file and registry location used |
 | `Installer.cs`, `SetupWindow.xaml` | Install, update and uninstall |
 
-Settings are in `%APPDATA%\Headset Studio`, and the app is in `%LOCALAPPDATA%\Programs\Headset Studio`. The app never goes online by itself.
+Settings are in `%APPDATA%\Headset Studio`, and the app is in `%LOCALAPPDATA%\Programs\Headset Studio`. The app only goes online to look for updates.
+
+## Updates
+
+1. The app asks `github.com/NotKazuma/Headset-Studio/releases/latest`, which forwards to a page named after the newest version. Nothing is downloaded for that.
+2. *Update* downloads the setup into memory and compares it with the release's `SHA256.txt`. It is only saved and started if they match and it is the version the page promised.
+3. The setup asks the app to close, so your normal sound is restored first, then replaces it and opens it again.
+
+If a step fails, the installed version stays as it was. The checksum catches a damaged download. It can't tell if someone took over the GitHub account, because both files come from there, and the setup isn't signed.
+
+The app also watches the setup file it was installed from, so replacing that file with a newer build offers an update too.
 
 ## Tests
 
 `dotnet run --project tests -c Release` checks the sound code without an audio device. More checks run with options after `--`, such as `--idle` for processor use. Read [`tests/Program.cs`](../tests/Program.cs) first: some options use your real speakers and mic, and a few change their settings.
 
-To try installing without touching a real copy, set `HEADSETSTUDIO_TEST` to an empty folder. Files, registry names and shortcuts all move there.
+To try installing without touching a real copy, set `HEADSETSTUDIO_TEST` to an empty folder. Files, registry names and shortcuts all move there, and the app stays offline unless `HEADSETSTUDIO_TEST_SITE` names a releases page to use.

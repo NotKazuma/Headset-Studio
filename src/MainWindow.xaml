@@ -96,6 +96,7 @@
             <Border Style="{StaticResource Cut}" Margin="0,20"/>
             <TextBlock Style="{StaticResource H2}" Text="Updates" Margin="0,0,0,8"/>
             <TextBlock x:Name="UpdateText" Style="{StaticResource Label}"/>
+            <CheckBox x:Name="OnlineSwitch" Style="{StaticResource Switch}" Content="Look for new versions on GitHub" Checked="Online_Click" Unchecked="Online_Click" Margin="0,12,0,8"/>
             <TextBlock Style="{StaticResource Label}" Margin="0,6,0,0"><Hyperlink Click="Releases_Click" Foreground="{StaticResource Glow}">All versions on GitHub</Hyperlink></TextBlock>
             <Border Style="{StaticResource Cut}" Margin="0,20"/>
             <TextBlock Style="{StaticResource H2}" Text="Credits" Margin="0,0,0,8"/>

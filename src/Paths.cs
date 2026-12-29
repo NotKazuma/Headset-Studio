@@ -12,6 +12,8 @@ public static class Paths
 
     public static string InstallDir => Path.Combine(Folder(Environment.SpecialFolder.LocalApplicationData), "Programs", "Headset Studio");
     public static string InstalledExe => Path.Combine(InstallDir, "HeadsetStudio.exe");
+    /// An update from GitHub, on its way to being installed.
+    public static string DownloadedSetup => Path.Combine(InstallDir, "HeadsetStudio-Setup.exe");
     public static string SettingsDir => Path.Combine(Folder(Environment.SpecialFolder.ApplicationData), "Headset Studio");
     public static string SettingsFile => Path.Combine(SettingsDir, "settings.json");
     /// Recorded by earlier versions for their voice AI. Only kept so uninstalling can remove it.
