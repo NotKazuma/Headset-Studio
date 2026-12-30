@@ -7,6 +7,6 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../src/Wasapi.cs;../src/Dsp.cs;../src/Demo.cs;../src/Pipeline.cs;../src/Presets.cs;../src/Engine.cs;../src/Settings.cs;../src/Paths.cs;../src/VolumeLink.cs" />
+    <Compile Include="../src/Wasapi.cs;../src/Dsp.cs;../src/Demo.cs;../src/Pipeline.cs;../src/Presets.cs;../src/Engine.cs;../src/Headsets.cs;../src/Settings.cs;../src/Paths.cs;../src/VolumeLink.cs" />
   </ItemGroup>
 </Project>

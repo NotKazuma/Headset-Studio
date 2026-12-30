@@ -26,6 +26,12 @@ public class Settings
     public string Voice { get; set; } = "Normal";
     public string? HeadsetId { get; set; }
     public string? MicId { get; set; }
+    /// The products those belong to, to find them again in another USB port.
+    public string? HeadsetName { get; set; }
+    public string? MicName { get; set; }
+    /// Every headset the user has answered about, by product: true to switch to it when it's plugged in, false to leave
+    /// it alone. Null before the first check.
+    public Dictionary<string, bool>? Headsets { get; set; }
     /// Null means automatic.
     public string? SpeakerRouteId { get; set; }
     public bool CableSeen { get; set; }

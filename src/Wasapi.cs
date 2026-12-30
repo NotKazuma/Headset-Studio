@@ -89,7 +89,8 @@ interface IPolicyConfig
     void SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
 }
 
-public record AudioDevice(string Id, string Name) { public override string ToString() => Name; }
+/// External: connected by USB or Bluetooth.
+public record AudioDevice(string Id, string Name, bool External = false) { public override string ToString() => Name; }
 
 public static class Audio
 {
@@ -120,20 +121,25 @@ public static class Audio
                 c.Item(i, out var d);
                 d.GetId(out var id);
                 d.OpenPropertyStore(0, out var store);
-                var key = new PropertyKey { Fmt = new("A45C254E-DF1C-4EFD-8020-67D146A850E0"), Pid = 14 };
-                store.GetValue(ref key, out var v);
-                var name = v.Vt == 31 ? Marshal.PtrToStringUni(v.P) : null;
-                PropVariantClear(ref v);
-                list.Add(new(id, name ?? id));
+                string? Text(int pid)
+                {
+                    var key = new PropertyKey { Fmt = new("A45C254E-DF1C-4EFD-8020-67D146A850E0"), Pid = pid };
+                    store.GetValue(ref key, out var v);
+                    var text = v.Vt == 31 ? Marshal.PtrToStringUni(v.P) : null;
+                    PropVariantClear(ref v);
+                    return text;
+                }
+                var bus = Text(24) ?? "";
+                list.Add(new(id, Text(14) ?? id, bus.StartsWith("USB") || bus.StartsWith("BTH")));
             }
             catch (COMException) { } // unplugged or uninstalled, but Windows still lists it until a restart
         }
         return list;
     }
 
-    public static string? DefaultId(int flow)
+    public static string? DefaultId(int flow, int role = 0)
     {
-        if (Enumerator().GetDefaultAudioEndpoint(flow, 0, out var d) != 0) return null;
+        if (Enumerator().GetDefaultAudioEndpoint(flow, role, out var d) != 0) return null;
         d.GetId(out var id);
         return id;
     }
@@ -144,6 +150,14 @@ public static class Audio
         var p = (IPolicyConfig)new PolicyConfigCom();
         p.SetDefaultEndpoint(id, 0);
         p.SetDefaultEndpoint(id, 1);
+    }
+
+    /// Moves both the sound and the calls that Windows plays on one output to another.
+    public static void MoveDefault(string from, string to)
+    {
+        bool sound = DefaultId(Render) == from, calls = DefaultId(Render, 2) == from;
+        if (sound) SetDefault(to);
+        if (calls) ((IPolicyConfig)new PolicyConfigCom()).SetDefaultEndpoint(to, 2);
     }
 
     public static float GetVolume(string id) { Activate<IAudioEndpointVolume>(id).GetMasterVolumeLevelScalar(out var v); return v; }

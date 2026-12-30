@@ -30,6 +30,7 @@ public partial class MainWindow : Window
         s = preview ? new Settings { NeverSave = true } : Settings.Load();
         engine = new Engine(s);
         InitializeComponent();
+        engine.Switched += name => Notice?.Invoke("Now using " + name, SwitchedText());
         pages = [PageVolume, PageEq, PageSurround, PageMic, PageSettings];
         BuildEq(); BuildSurround(); BuildVoices();
         EqSwitch.IsChecked = s.EqOn; SurroundSwitch.IsChecked = s.SurroundOn; EncSwitch.IsChecked = s.EncOn; EncSlider.Value = s.Enc;
@@ -160,7 +161,7 @@ public partial class MainWindow : Window
         BarEq.Text = !s.EqOn ? "Off" : engine.Live ? s.EqPreset : "Waiting";
         BarEnc.Text = s.EncOn ? s.Enc + "%" : "Off";
         BarVoice.Text = s.Voice;
-        DeviceName.Text = engine.Headset?.Name ?? "No headset found";
+        DeviceName.Text = engine.Headset?.Name ?? "No headset found"; ShowOffer();
         SurroundText.Text = !s.SurroundOn ? "Off. Sound plays in normal stereo." : engine.Real71 ? "Real 7.1 is on. Set your game to 7.1 or surround if it has that option." : engine.Live ? "Only widening stereo right now. The display above says why." : "7.1 isn't running. The display above says why.";
         EqBands.Opacity = s.EqOn ? 1 : 0.45; EncSlider.Opacity = s.EncOn ? 1 : 0.55;
         LightSpeakers();
@@ -198,9 +199,9 @@ public partial class MainWindow : Window
     {
         if (++ticks % 3 == 0)
         {
-            var before = (engine.Headset, engine.Mic, engine.VirtualSpeaker, engine.VirtualMic, engine.Outputs.Count, engine.Inputs.Count);
+            var before = (engine.Headset, engine.Mic, engine.VirtualSpeaker, engine.VirtualMic, engine.Outputs.Count, engine.Inputs.Count, engine.Offer);
             engine.FindDevices();
-            if (before != (engine.Headset, engine.Mic, engine.VirtualSpeaker, engine.VirtualMic, engine.Outputs.Count, engine.Inputs.Count)) { loading = true; FillDevices(); loading = false; }
+            if (before != (engine.Headset, engine.Mic, engine.VirtualSpeaker, engine.VirtualMic, engine.Outputs.Count, engine.Inputs.Count, engine.Offer)) { loading = true; FillDevices(); loading = false; }
         }
         loading = true; ReadVolumes(); loading = false;
         engine.Update(Gains(), BoostDb()); ShowStatus();
@@ -364,8 +365,31 @@ public partial class MainWindow : Window
     {
         if (loading) return;
         if (((ComboBox)o).SelectedItem is not AudioDevice d) return;
-        if (o == HeadsetBox) s.HeadsetId = d.Id; else if (o == MicBox) s.MicId = d.Id; else s.SpeakerRouteId = d.Id == "" ? null : d.Id;
+        if (o == HeadsetBox && engine.HeadsetOf(d) is { } headset) { Try(() => engine.Use(headset)); Refresh(); return; }
+        if (o == HeadsetBox) (s.HeadsetId, s.HeadsetName) = (d.Id, null); else if (o == MicBox) (s.MicId, s.MicName) = (d.Id, null); else s.SpeakerRouteId = d.Id == "" ? null : d.Id;
         Try(engine.FindDevices); Apply();
+    }
+    void Refresh() { loading = true; FillDevices(); Try(ReadVolumes); loading = false; Apply(); }
+
+    // ---- New headsets
+    /// Tells the user something through the tray icon: a title and a text.
+    public event Action<string, string>? Notice;
+    string SwitchedText() => engine.Taught != null ? "Its mic and your taught voice are ready." : "Open the app and teach it your voice once, so noise reduction knows you.";
+    string? offered;
+    void ShowOffer()
+    {
+        var h = engine.Offer;
+        OfferBar.Visibility = h != null ? Visibility.Visible : Visibility.Collapsed;
+        DeviceName.Visibility = h == null ? Visibility.Visible : Visibility.Collapsed;
+        OfferText.Text = "New headset: " + h?.Name;
+        if (h != null && h.Name != offered && !IsActive) Notice?.Invoke("New headset: " + h.Name, "Open Headset Studio to use it.");
+        offered = h?.Name;
+    }
+    void Offer_Click(object o, RoutedEventArgs e)
+    {
+        if (engine.Offer is not { } h) return;
+        Try(() => { if (o == OfferYes) engine.Use(h); else engine.Decline(h); engine.FindDevices(); });
+        Refresh();
     }
 
     /// Private builds can carry the drivers; public ones send the user to the official pages.

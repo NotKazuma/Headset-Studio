@@ -27,12 +27,22 @@ public sealed class Engine(Settings s) : IDisposable
     public bool Live { get; private set; }
     public bool Real71 => Live && real71;
 
-    public void FindDevices()
+    readonly HeadsetWatch watch = new();
+    List<FoundHeadset> found = [];
+    /// A connected headset the user hasn't said yes or no to.
+    public FoundHeadset? Offer { get; private set; }
+    /// Called with the name when a headset the user has used before is plugged in and takes over.
+    public event Action<string>? Switched;
+
+    public void FindDevices() => FindDevices(Audio.List(Audio.Render), Audio.List(Audio.Capture));
+    public void FindDevices(List<AudioDevice> outputs, List<AudioDevice> inputs)
     {
-        Outputs = Audio.List(Audio.Render); Inputs = Audio.List(Audio.Capture);
-        AudioDevice? Pick(List<AudioDevice> l, string? id, string name) => l.FirstOrDefault(d => d.Id == id) ?? l.FirstOrDefault(d => d.Name.Contains(name));
-        Headset = Pick(Outputs, s.HeadsetId, "WHG05");
-        Mic = Pick(Inputs, s.MicId, "WHG05");
+        Outputs = outputs; Inputs = inputs; found = Headsets.In(Outputs, Inputs);
+        // The first time, everything the user chose or taught counts as theirs.
+        s.Headsets ??= Outputs.Where(d => d.Id == s.HeadsetId).Select(d => d.Name).Concat(s.Voices.Keys).Select(Headsets.Product).Distinct().ToDictionary(n => n, _ => true);
+        PickHeadset();
+        if (watch.Check(found.Select(h => h.Name), s.HeadsetName) is { } name && s.Headsets.GetValueOrDefault(name)) { Use(found.First(h => h.Name == name)); Switched?.Invoke(name); }
+        Offer = found.FirstOrDefault(h => h.Speaker.Id != Headset?.Id && !s.Headsets.ContainsKey(h.Name));
         KeepOldVoice();
         PickVirtualMic();
         VirtualSpeaker = Outputs.FirstOrDefault(d => d.Id == s.SpeakerRouteId) ?? AutoSpeaker();
@@ -42,6 +52,47 @@ public sealed class Engine(Settings s) : IDisposable
             s.CableSeen = true; s.Save();
         }
     }
+
+    void PickHeadset()
+    {
+        AudioDevice? Saved(List<AudioDevice> l, string? id, string? name) => l.FirstOrDefault(d => d.Id == id) ?? l.FirstOrDefault(d => name != null && d.External && Headsets.Product(d.Name) == name);
+        var chosen = Saved(Outputs, s.HeadsetId, s.HeadsetName);
+        if (chosen == null && s.HeadsetId == null && Suggest() is { } first) { Use(first); return; }
+        // Without the chosen one, borrow another of the user's until it's back.
+        Headset = chosen ?? found.FirstOrDefault(h => s.Headsets!.GetValueOrDefault(h.Name))?.Speaker;
+        Mic = Saved(Inputs, s.MicId, s.MicName) ?? found.FirstOrDefault(h => h.Speaker.Id == Headset?.Id)?.Mic;
+        if (chosen != null) Remember(chosen, Inputs.FirstOrDefault(d => d.Id == Mic?.Id && (s.MicId == null || d.Id == s.MicId || Headsets.Product(d.Name) == s.MicName)));
+    }
+
+    /// For someone who never chose: one of theirs, or the one Windows plays to, or any.
+    FoundHeadset? Suggest() => found.Where(h => s.Headsets!.GetValueOrDefault(h.Name, true))
+        .OrderBy(h => s.Headsets!.ContainsKey(h.Name) ? 0 : h.Speaker.Id == Audio.DefaultId(Audio.Render) ? 1 : 2).FirstOrDefault();
+
+    void Remember(AudioDevice headset, AudioDevice? mic)
+    {
+        var (h, m) = (Headsets.Product(headset.Name), mic == null ? s.MicName : Headsets.Product(mic.Name));
+        if ((s.HeadsetId, s.HeadsetName, s.MicId, s.MicName) == (headset.Id, h, mic?.Id ?? s.MicId, m)) return;
+        s.HeadsetId = headset.Id; s.HeadsetName = h; s.MicId = mic?.Id ?? s.MicId; s.MicName = m; s.Save();
+    }
+
+    /// Switches to a headset and its mic. A separate mic, like one on the desk, stays chosen.
+    public void Use(FoundHeadset h)
+    {
+        var old = Headset;
+        bool ownMic = Mic != null && old != null && Headsets.Product(Mic.Name) != Headsets.Product(old.Name);
+        s.Headsets![h.Name] = true; Offer = null;
+        Headset = h.Speaker; if (!ownMic) Mic = h.Mic;
+        Remember(Headset, Mic); s.Save();
+        if (old == null || old.Id == Headset.Id) return;
+        // When EQ and 7.1 stop, sound should go to the new headset, not back to the old one.
+        if (s.Active is { } r && r.OldDefaultId == old.Id) { s.Active = r with { OldDefaultId = Headset.Id }; s.Save(); }
+        Audio.MoveDefault(old.Id, Headset.Id);
+    }
+
+    public void Decline(FoundHeadset h) { s.Headsets![h.Name] = false; Offer = null; s.Save(); }
+
+    /// The headset this output belongs to, if it is one.
+    public FoundHeadset? HeadsetOf(AudioDevice output) => found.FirstOrDefault(h => h.Speaker.Id == output.Id);
 
     bool IsCable(string? id) => Outputs.Any(d => d.Id == id && d.Name.Contains("CABLE"));
 

@@ -46,6 +46,7 @@ public partial class App : Application
         }
         main.Closed += (_, _) => Quit();
         main.HiddenToTray += () => tray?.ShowBalloonTip(5000, "Headset Studio is still running", "Your EQ and mic keep working. Right-click this icon to quit.", Forms.ToolTipIcon.None);
+        main.Notice += (title, text) => tray?.ShowBalloonTip(5000, title, text, Forms.ToolTipIcon.None);
         show = Listen("Show", main.BringUp);
         quit = Listen("Quit", main.Quit);
         SessionEnding += (_, _) => main.Quit(); // restores the normal sound device before Windows shuts down
@@ -67,6 +68,7 @@ public partial class App : Application
         menu.Items.Add("Open Headset Studio", null, (_, _) => main!.BringUp());
         menu.Items.Add("Quit", null, (_, _) => main!.Quit());
         tray = new Forms.NotifyIcon { Icon = new System.Drawing.Icon(icon, Forms.SystemInformation.SmallIconSize), Text = "Headset Studio", ContextMenuStrip = menu, Visible = true };
+        tray.BalloonTipClicked += (_, _) => main!.BringUp();
         tray.MouseClick += (_, a) => { if (a.Button == Forms.MouseButtons.Left) main!.BringUp(); };
     }
 

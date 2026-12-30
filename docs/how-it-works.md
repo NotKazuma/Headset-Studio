@@ -14,6 +14,16 @@ Windows has no simple way to change what other programs play. So the app makes a
 - On a stereo speaker, 7.1 only spreads what differs between left and right. Voices and bass stay in the middle.
 - Turning EQ and 7.1 off, or quitting, restores your default speaker, its volume and its mute. After a crash, the next start does it.
 
+## Finding your headset
+
+Windows calls most headsets "Speakers", so the app looks for a speaker and a microphone with the same product name, connected by USB or Bluetooth. That leaves out desk speakers, webcams and separate mics. It looks every 3 seconds.
+
+- **New:** it asks at the top of the window, and in a Windows notification if the window isn't in front. The answer is remembered.
+- **Used before:** it switches when you plug the headset in, but only if the current one has been connected for about 30 seconds and the other was away for as long. Otherwise a loose cable, or a PC waking from sleep, would look like a new headset.
+- **Unplugged:** another headset you've used takes over until yours is back.
+
+Windows gives a headset a new ID in every USB port, so it is remembered by name too. A separate mic you picked in Settings stays when the headset changes.
+
 ## Microphone
 
 ```mermaid
@@ -42,6 +52,7 @@ new("Demon", Semitones: -5, Drive: 2.5f) { Harmony = -12, HarmonyMix = 0.9f, Rev
 | File in `src` | What it does |
 |---|---|
 | `Engine.cs` | Chooses devices, decides which streams run, restores your sound afterwards |
+| `Headsets.cs` | Tells headsets from other devices, and notices them being plugged in |
 | `Pipeline.cs` | Real-time recording and playback, and correcting for devices whose clocks drift apart |
 | `Dsp.cs` | EQ, limiter, 7.1, noise reduction and mic effects |
 | `Demo.cs` | The 7.1 footsteps |

@@ -17,6 +17,7 @@
 | **7.1 surround** | Places all seven speakers around your head on normal stereo headphones. With an 8-channel virtual speaker, games send it real 7.1. Without one, it widens stereo. *Play demo* walks footsteps around you, so you can hear if it works. |
 | **Equalizer** | 15 bands from 40 Hz to 16 kHz, with presets and three slots of your own. It applies to everything your PC plays. |
 | **Mic effects** | 45 voices, from Demon and Robot to Walkie-Talkie and Cathedral. Each is matched to your normal loudness, so switching doesn't blast your friends. |
+| **Finds your headset** | Plug in a new USB or Bluetooth headset and the app asks if you want to use it. Plug in one you've used before and it switches the sound and the mic to it, with the voice you taught on it. |
 | **Stays out of the way** | Lives in the tray and puts your normal sound settings back when you quit. |
 
 | | |
@@ -28,7 +29,7 @@
 
 1. Install the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64), if you don't have it.
 2. Download `HeadsetStudio-Setup.exe` from the [latest release](../../releases/latest) and run it. It doesn't need administrator rights.
-3. In **Settings**, pick your headset and its microphone.
+3. A USB or Bluetooth headset is found by itself. For one with a 3.5 mm plug, pick the headset and its microphone in **Settings**.
 
 Windows SmartScreen may warn you, because the setup isn't signed. Choose *More info*, then *Run anyway*, or [build it yourself](#build-from-source).
 
@@ -58,7 +59,8 @@ Measured on a laptop with an i7-6700HQ, as a share of **one** processor core:
 
 ## Known limits
 
-- **It has only been tested with one headset**, the Stellar WHG05, on Windows 10. It should work with any USB, wireless-dongle or 3.5 mm headset. Bluetooth ones often drop to call quality while their mic is on.
+- **It has only been used with two headsets**, the Stellar WHG05 and the COSMIC V, on Windows 10. It should work with any USB, wireless-dongle or 3.5 mm headset. Bluetooth ones often drop to call quality while their mic is on.
+- **A wireless headset whose USB dongle stays plugged in always looks connected.** The app notices the dongle being plugged in, not the headset being turned on.
 - **Noise made while you talk gets through.** ENC opens and closes a gate; it doesn't separate your voice from other sounds.
 - A phone or a person nearly as loud as you can open the gate. In tests with computer-made sounds, at most 1 clap in 12 got through, but about 4 in 10 mouse clicks did right after a word.
 - Surround on headphones is an illusion. If a game has its own headphone 3D audio (HRTF), use that instead, not both.

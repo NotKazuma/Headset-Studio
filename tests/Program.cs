@@ -43,6 +43,29 @@ foreach (var p in Presets.Voices.SelectMany(g => g.Voices))
     Check("7.1 demo sides", h["FR"].Side > 2 && h["SR"].Side > 5 && h["RR"].Side > 2 && Math.Abs(h["C"].Side) < 0.5 && new[] { "F", "S", "R" }.All(k => Math.Abs(h[k + "L"].Side + h[k + "R"].Side) < 1), string.Join(", ", h.Select(k => $"{k.Key} {k.Value.Side:+0.0;-0.0}")) + " dB to the right");
     Check("7.1 demo behind is duller", h["FR"].High - h["RR"].High > 4, $"{h["FR"].High - h["RR"].High:F1} dB less treble"); }
 
+{   // New headsets, with made-up devices so nothing real is switched. Each look is one check, about 3 seconds.
+    AudioDevice Usb(string name, string port = "1") => new(name + port, name, true);
+    List<AudioDevice> Outs(params string[] on) => [new("r", "Speakers (Realtek High Definition Audio)"), Usb("Speakers (USB2.0 Speaker)"), .. on.Select(n => Usb($"Speakers ({n})"))];
+    List<AudioDevice> Ins(params string[] on) => [new("w", "Microphone (Iriun Webcam)"), Usb("Microphone (USB Microphone)"), .. on.Select(n => Usb($"Microphone ({n})"))];
+    (Engine E, Settings S, List<string> Switched) New(params string[] taught) { var s = new Settings { NeverSave = true, CableSeen = true }; foreach (var t in taught) s.Voices[$"Microphone ({t})"] = new(-40, 0); var e = new Engine(s); var l = new List<string>(); e.Switched += l.Add; return (e, s, l); }
+    void Look(Engine e, int times, params string[] on) { for (int i = 0; i < times; i++) e.FindDevices(Outs(on), Ins(on)); }
+    string On(Engine e) => $"{e.Headset?.Name} + {e.Mic?.Name}";
+    Check("Headset: names", Headsets.Product("Speakers (5- COSMIC V)") == "COSMIC V" && Headsets.Product("Headset (WH-1000XM4 Hands-Free AG Audio)") == "WH-1000XM4" && Headsets.Product("Headphones (WH-1000XM4 Stereo)") == "WH-1000XM4", "port numbers and Bluetooth endings ignored");
+    var (e, s, l) = New(); Look(e, 1); Check("Headset: speakers, webcam and desk mic aren't one", e.Headset == null && e.Offer == null, "no headset, no question");
+    Look(e, 12, "A"); Check("Headset: the first one is used by itself", On(e) == "Speakers (A) + Microphone (A)" && e.Offer == null, On(e));
+    Look(e, 1, "A", "B"); bool asked = e.Offer?.Name == "B" && On(e) == "Speakers (A) + Microphone (A)"; Look(e, 5, "A", "B"); Check("Headset: a new one is asked about, not taken", asked && e.Offer?.Name == "B" && l.Count == 0, $"still {On(e)}");
+    e.Use(e.Offer!); Look(e, 12, "A", "B"); Check("Headset: Use it", On(e) == "Speakers (B) + Microphone (B)" && e.Offer == null, On(e));
+    Look(e, 12, "B"); Look(e, 1, "A", "B"); Check("Headset: a known one takes over when plugged in", On(e) == "Speakers (A) + Microphone (A)" && l.SequenceEqual(["A"]), On(e));
+    Look(e, 12, "A", "B"); Check("Headset: and stays", On(e) == "Speakers (A) + Microphone (A)" && l.Count == 1, On(e));
+    Look(e, 5, "B"); bool lent = On(e) == "Speakers (B) + Microphone (B)"; Look(e, 12, "A", "B"); Check("Headset: unplugging uses the other until it's back", lent && On(e) == "Speakers (A) + Microphone (A)", On(e));
+    Look(e, 1, "A"); Look(e, 1, "A", "B"); Check("Headset: a loose cable doesn't switch", On(e) == "Speakers (A) + Microphone (A)", On(e));
+    Look(e, 12, "A"); Look(e, 1); Look(e, 1, "B"); Look(e, 3, "A", "B"); Check("Headset: waking from sleep doesn't switch", On(e) == "Speakers (A) + Microphone (A)" && l.Count == 1, On(e));
+    Look(e, 12, "A"); Look(e, 1, "A", "C"); e.Decline(e.Offer!); Look(e, 12, "A"); Look(e, 3, "A", "C"); Check("Headset: No thanks is remembered", e.Offer == null && On(e) == "Speakers (A) + Microphone (A)", On(e));
+    e.Use(e.HeadsetOf(e.Outputs.First(o => o.Name.Contains("(C)")))!); Look(e, 1, "A", "C"); Check("Headset: can still be picked in Settings", On(e) == "Speakers (C) + Microphone (C)", On(e));
+    e.FindDevices([new("new id", "Speakers (3- C)", true)], [new("new mic", "Microphone (3- C)", true)]); Check("Headset: found again in another USB port", e.Headset?.Id == "new id" && e.Mic?.Id == "new mic" && s.HeadsetId == "new id" && s.MicId == "new mic", On(e));
+    (e, s, l) = New(); Look(e, 12, "A"); s.MicId = "Microphone (USB Microphone)1"; s.MicName = null; Look(e, 1, "A", "B"); e.Use(e.Offer!); Look(e, 2, "A", "B"); Check("Headset: a desk mic stays chosen", On(e) == "Speakers (B) + Microphone (USB Microphone)", On(e));
+    (e, s, l) = New("A", "B"); s.HeadsetId = "Speakers (B)1"; s.MicId = "Microphone (B)1"; Look(e, 12, "A", "B"); Check("Headset: updating keeps the choice and doesn't ask about taught ones", e.Offer == null && On(e) == "Speakers (B) + Microphone (B)" && l.Count == 0, On(e)); }
+
 if (args.Contains("--idle"))
 {   // Cost of each stage while sound plays and after it stops, before and after TinyIsZero.
     foreach (bool fix in new[] { false, true })
