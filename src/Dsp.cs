@@ -84,6 +84,8 @@ public sealed class Surround
     readonly float[][] diffuse = [new float[556], new float[579], new float[441], new float[464]];
     static readonly int[] CombLen = [1557, 1617, 1491, 1422, 1580, 1640, 1514, 1445];
     readonly Biquad[] rear = new Biquad[4]; // two filters each for BL and BR
+    readonly Biquad[] deep = new Biquad[2];
+    float lfeGain = 1;
     int pos, builtSize = -1;
     public volatile int Size = 1;
 
@@ -91,6 +93,7 @@ public sealed class Surround
     {
         // Ears hear sound from behind with more around 1 kHz and less around 5 kHz. Overdone a little, so it is easy to notice.
         for (int c = 0; c < 2; c++) { rear[c * 2].Peak(1100, 0.9, 6); rear[c * 2 + 1].Peak(5000, 0.7, -11); }
+        foreach (ref var f in deep.AsSpan()) f.LowPass(150);
         for (int c = 0; c < 8; c++)
         {
             line[c] = new float[64];
@@ -131,7 +134,7 @@ public sealed class Surround
                 frame[0] = diff * 0.7f; frame[1] = -diff * 0.7f; frame[2] = 0; frame[3] = 0;
                 frame[4] = diff * 0.2f; frame[5] = -diff * 0.2f; frame[6] = diff * 0.35f; frame[7] = -diff * 0.35f;
             }
-            float outL = frame[3] * 0.7f + middle * 1.2f, outR = outL, sendL = frame[2] * 0.5f + middle * 0.5f, sendR = sendL;
+            float outL = Lfe(frame[3]) + middle * 1.2f, outR = outL, sendL = frame[2] * 0.5f + middle * 0.5f, sendR = sendL;
             for (int c = 0; c < 8; c++)
             {
                 if (c == 3) continue;
@@ -159,6 +162,16 @@ public sealed class Surround
             output[i * 2] = (outL + roomL * wet) * 0.7f;
             output[i * 2 + 1] = (outR + roomR * wet) * 0.7f;
         }
+    }
+
+    /// The bass channel is mixed 10 dB low on purpose, and players are meant to turn it up. Its own limiter keeps a big
+    /// explosion from turning everything else down with it.
+    float Lfe(float x)
+    {
+        x = deep[1].Run(deep[0].Run(x)) * 3.16f;
+        lfeGain = Math.Min(1, lfeGain + 0.00005f);
+        if (Math.Abs(x) * lfeGain > 1) lfeGain = 1 / Math.Abs(x);
+        return x * lfeGain;
     }
 
     /// All-pass filter: blurs separate echoes into a smooth room sound.

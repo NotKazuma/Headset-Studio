@@ -71,7 +71,7 @@
           <TextBlock Style="{StaticResource H2}" Text="Room size" Margin="0,0,0,10"/><UniformGrid x:Name="Rooms" Rows="1" Margin="0,0,-8,0"/>
           <Border Style="{StaticResource Cut}" Margin="0,8,0,16"/>
           <Button x:Name="DemoButton" Style="{StaticResource Main}" Content="Play demo" Click="Demo_Click"/>
-          <TextBlock Style="{StaticResource Label}" Margin="0,10,0,0" Text="Footsteps walk around you once. Click any speaker to hear just that one."/>
+          <TextBlock Style="{StaticResource Label}" Margin="0,10,0,0" Text="Footsteps walk around you, then LFE rumbles if real 7.1 is on. Click any speaker to hear just that one."/>
         </StackPanel></ScrollViewer>
       </Grid>
 

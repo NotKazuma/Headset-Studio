@@ -176,6 +176,7 @@ public partial class MainWindow : Window
             bool on = demo != null ? playing.Contains(name) : s.SurroundOn && (engine.Real71 || engine.Live && (name is "FL" or "FR"));
             beam.Stroke = box.BorderBrush = Res(on ? "Glow" : "GlowOff");
             box.Background = Res(demo != null && on ? "Glow" : "Glass"); label.Foreground = Res(demo != null && on ? "Glass" : "Glow");
+            if (name == "LFE") { box.IsEnabled = engine.Real71; box.Opacity = box.IsEnabled ? 1 : 0.4; } // Windows drops it from any other kind of sound
         }
         DemoButton.Content = demo != null ? "Stop" : "Play demo";
     }
@@ -183,7 +184,7 @@ public partial class MainWindow : Window
     // ---- 7.1 demo
     SurroundDemo? demo;
     string[] playing = [];
-    void Demo_Click(object o, RoutedEventArgs e) { if (demo != null) StopDemo(); else StartDemo(SurroundDemo.Around); }
+    void Demo_Click(object o, RoutedEventArgs e) { if (demo != null) StopDemo(); else StartDemo(engine.Real71 ? [.. SurroundDemo.Around, ["LFE"]] : SurroundDemo.Around); }
     void StartDemo(string[][] stops)
     {
         StopDemo();
@@ -317,6 +318,12 @@ public partial class MainWindow : Window
             box.MouseLeftButtonUp += (_, _) => StartDemo([[name]]);
             speakers.Add((name, beam, box, label)); Stage.Children.Add(beam); Add(box, x - 21, y - 15);
         }
+        // Deep bass has no direction, so LFE has no beam.
+        var lfeText = new TextBlock { Text = "LFE", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var lfe = new Border { Width = 50, Height = 30, CornerRadius = new(3), BorderThickness = new(2), Child = lfeText, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = "Hear the deep bass channel. Needs real 7.1." };
+        ToolTipService.SetShowOnDisabled(lfe, true);
+        lfe.MouseLeftButtonUp += (_, _) => StartDemo([["LFE"]]);
+        speakers.Add(("LFE", new Line(), lfe, lfeText)); Add(lfe, 195, 290);
         // You, seen from above: nose to the front, headset on.
         Stage.Children.Add(new Polygon { Points = [new(212, 145), new(220, 133), new(228, 145)], Fill = dim });
         Add(new Ellipse { Width = 42, Height = 46, Fill = glass, Stroke = dim, StrokeThickness = 2 }, 199, 142);

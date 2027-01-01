@@ -66,6 +66,15 @@ foreach (var p in Presets.Voices.SelectMany(g => g.Voices))
     (e, s, l) = New(); Look(e, 12, "A"); s.MicId = "Microphone (USB Microphone)1"; s.MicName = null; Look(e, 1, "A", "B"); e.Use(e.Offer!); Look(e, 2, "A", "B"); Check("Headset: a desk mic stays chosen", On(e) == "Speakers (B) + Microphone (USB Microphone)", On(e));
     (e, s, l) = New("A", "B"); s.HeadsetId = "Speakers (B)1"; s.MicId = "Microphone (B)1"; Look(e, 12, "A", "B"); Check("Headset: updating keeps the choice and doesn't ask about taught ones", e.Offer == null && On(e) == "Speakers (B) + Microphone (B)" && l.Count == 0, On(e)); }
 
+{   // LFE: 10 dB over the center, only deep sound, and a full-scale boom doesn't turn the rest down.
+    float[] Play(params (int Ch, double Hz, float A)[] on) { var x = new float[R * 16]; foreach (var (c, f, a) in on) for (int i = 0; i < R * 2; i++) x[i * 8 + c] += a * (float)Math.Sin(2 * Math.PI * f * i / R); var o = new float[R * 4]; new Surround { Size = 0 }.Process(x, 8, o, R * 2); new Limiter().Process(o, R * 2); return o.Where((_, i) => i % 2 == 0).Skip(R).ToArray(); }
+    double over = Db(Rms(Play((3, 50, 0.05f))), Rms(Play((2, 50, 0.05f)))), high = Db(Rms(Play((3, 1000, 0.05f))), Rms(Play((3, 50, 0.05f))));
+    Check("LFE is as loud as it should be", over is > 8 and < 11 && high < -30, $"{over:F1} dB over the center, 1K {high:F0} dB");
+    double alone = Tone(Play((6, 2000, 0.1f)), 2000), boom = Tone(Play((6, 2000, 0.1f), (3, 50, 1f)), 2000);
+    Check("LFE boom leaves footsteps alone", Math.Abs(Db(boom, alone)) < 1, $"{Db(boom, alone):F1} dB");
+    var d = SurroundDemo.Render([["LFE"], ["C"]], 0.5f); var heard = new float[d.Length / 4]; new Surround { Size = 1 }.Process(d, 8, heard, d.Length / 8); int half = R * 3 / 2;
+    Check("LFE demo", Enumerable.Range(0, half).All(i => Enumerable.Range(0, 8).All(c => c == 3 || d[i * 8 + c] == 0)) && heard.Take(half * 2).Max(Math.Abs) is > 0.25f and < 0.9f, $"peak {heard.Take(half * 2).Max(Math.Abs):F2}, and nothing in the other speakers"); }
+
 if (args.Contains("--idle"))
 {   // Cost of each stage while sound plays and after it stops, before and after TinyIsZero.
     foreach (bool fix in new[] { false, true })

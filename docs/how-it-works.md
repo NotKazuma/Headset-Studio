@@ -11,6 +11,7 @@ flowchart LR
 Windows has no simple way to change what other programs play. So the app makes a speaker you don't use the default one, mutes it, records what programs play there, and plays the processed sound to your headset.
 
 - **Real 7.1 needs a speaker with 8 channels.** FxSound's virtual speaker has them. While 7.1 is on, the app switches it to 8 channels, then puts it back.
+- **The bass channel (LFE) plays 10 dB louder than the center.** It is mixed that much lower on purpose, and players are meant to turn it back up. Only sound below about 150 Hz gets through, and it has its own limiter, so an explosion doesn't turn footsteps down.
 - On a stereo speaker, 7.1 only spreads what differs between left and right. Voices and bass stay in the middle.
 - Turning EQ and 7.1 off, or quitting, restores your default speaker, its volume and its mute. After a crash, the next start does it.
 
@@ -55,7 +56,7 @@ new("Demon", Semitones: -5, Drive: 2.5f) { Harmony = -12, HarmonyMix = 0.9f, Rev
 | `Headsets.cs` | Tells headsets from other devices, and notices them being plugged in |
 | `Pipeline.cs` | Real-time recording and playback, and correcting for devices whose clocks drift apart |
 | `Dsp.cs` | EQ, limiter, 7.1, noise reduction and mic effects |
-| `Demo.cs` | The 7.1 footsteps |
+| `Demo.cs` | The 7.1 footsteps and the LFE rumble |
 | `Presets.cs` | EQ and mic effect presets |
 | `Wasapi.cs`, `VolumeLink.cs` | Windows audio calls, written by hand |
 | `MainWindow.xaml`, `Controls.cs`, `App.xaml` | The window, the knobs and the look |

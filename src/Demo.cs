@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 namespace HeadsetStudio;
 
-/// Plays footsteps to an output as 8-channel sound, the way a game would, so the demo tests the whole 7.1 route.
+/// Plays footsteps, and a rumble for LFE, to an output as 8-channel sound, the way a game would, so the demo tests the whole 7.1 route.
 public sealed class SurroundDemo : IDisposable
 {
     /// Once around the listener, clockwise from the front. Two names together means the sound sits between them.
@@ -25,8 +25,19 @@ public sealed class SurroundDemo : IDisposable
     public static float[] Render(string[][] stops, float volume)
     {
         var x = new float[(Lead + stops.Length * StopTime + Audio.Rate / 2) * 8]; var rnd = new Random(5);
+        for (int s = 0; s < stops.Length; s++)
+        {
+            if (!stops[s].Contains("LFE")) continue;
+            double turn = 0;
+            for (int i = 0; i < StopTime; i++)
+            {   // A distant explosion: footsteps have too little deep bass to test this one.
+                double t = i / (double)Audio.Rate; turn += 2 * Math.PI * (45 + 30 * Math.Exp(-t / 0.15)) / Audio.Rate;
+                x[(Lead + s * StopTime + i) * 8 + 3] = (float)(volume * 0.4 * Math.Sin(turn) * Math.Min(1, t / 0.01) * Math.Exp(-t / 0.35) * Math.Min(1, (StopTime - i) / 2400.0));
+            }
+        }
         for (int s = 0; s < stops.Length * Steps; s++)
         {
+            if (stops[s / Steps].Contains("LFE")) continue;
             int at = Lead + s / Steps * StopTime + s % Steps * StepGap; double low = 0, mid = 0, turn = 0, force = 0.85 + rnd.NextDouble() * 0.3;
             for (int i = 0; i < Audio.Rate / 4; i++)
             {   // A thump from the heel, then two scuffs of gravel: heel and toe.
