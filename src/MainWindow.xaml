@@ -35,7 +35,11 @@
           <DockPanel Margin="0,8,0,14"><TextBlock DockPanel.Dock="Top" Style="{StaticResource H2}" Text="Headphone" HorizontalAlignment="Center"/><TextBlock DockPanel.Dock="Bottom" Text="{Binding Value, ElementName=HeadVol, StringFormat={}{0:0}%}" FontSize="26" HorizontalAlignment="Center"/>
             <l:Dial x:Name="HeadVol" Maximum="100" MaxHeight="230" Margin="10,8" ToolTip="Drag up or down, or scroll" AutomationProperties.Name="Headphone volume" ValueChanged="HeadVol_Changed"/></DockPanel>
           <Grid><Border Style="{StaticResource CutUp}" Margin="0,8,0,14"/>
-            <DockPanel Margin="0,8,0,14"><TextBlock DockPanel.Dock="Top" Style="{StaticResource H2}" Text="Microphone" HorizontalAlignment="Center"/><TextBlock DockPanel.Dock="Bottom" Text="{Binding Value, ElementName=MicVol, StringFormat={}{0:0}%}" FontSize="26" HorizontalAlignment="Center"/>
+            <DockPanel Margin="0,8,0,14"><TextBlock DockPanel.Dock="Top" Style="{StaticResource H2}" Text="Game / Chat" HorizontalAlignment="Center"/><TextBlock x:Name="GameChatText" DockPanel.Dock="Bottom" Text="Even" FontSize="26" HorizontalAlignment="Center"/>
+              <l:Dial x:Name="GameChat" Minimum="-10" Maximum="10" LargeChange="2" MaxHeight="230" Margin="10,8" ToolTip="Drag down to hear the game more, or up to hear Discord more. Double-click for even." AutomationProperties.Name="Game and chat balance" ValueChanged="GameChat_Changed"/></DockPanel></Grid>
+          <Grid><Border Style="{StaticResource CutUp}" Margin="0,8,0,14"/>
+            <DockPanel Margin="0,8,0,14"><TextBlock DockPanel.Dock="Top" Style="{StaticResource H2}" Text="Microphone" HorizontalAlignment="Center"/>
+              <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center"><TextBlock x:Name="MicVolText" FontSize="26"/><CheckBox x:Name="MicSwitch" Style="{StaticResource Switch}" IsChecked="True" VerticalAlignment="Center" Margin="16,0,-12,0" ToolTip="Mute or unmute your mic in every program" AutomationProperties.Name="Microphone on" Checked="MicSwitch_Click" Unchecked="MicSwitch_Click"/></StackPanel>
               <l:Dial x:Name="MicVol" Maximum="100" MaxHeight="230" Margin="10,8" ToolTip="Drag up or down, or scroll" AutomationProperties.Name="Microphone volume" ValueChanged="MicVol_Changed"/></DockPanel></Grid>
           <Grid><Border Style="{StaticResource CutUp}" Margin="0,8,0,14"/>
             <DockPanel Margin="0,8,0,14"><TextBlock DockPanel.Dock="Top" Style="{StaticResource H2}" Text="Noise reduction" HorizontalAlignment="Center"/>
@@ -91,6 +95,10 @@
             <CheckBox x:Name="TraySwitch" Style="{StaticResource Switch}" Content="Stay in the tray when I close the window" Checked="Tray_Click" Unchecked="Tray_Click"/></StackPanel>
           <Border Grid.Column="1" Style="{StaticResource CutUp}" HorizontalAlignment="Center"/>
           <StackPanel Grid.Column="2">
+            <TextBlock Style="{StaticResource H2}" Text="Keyboard shortcuts" Margin="0,0,0,8"/>
+            <TextBlock x:Name="ShortcutText" Style="{StaticResource Label}" Margin="0,0,0,8"/>
+            <StackPanel x:Name="ShortcutRows"/>
+            <Border Style="{StaticResource Cut}" Margin="0,16,0,20"/>
             <TextBlock Style="{StaticResource H2}" Text="Virtual mic for Discord and games" Margin="0,0,0,8"/>
             <TextBlock x:Name="CableText" Style="{StaticResource Label}"/>
             <Button x:Name="CableButton" Style="{StaticResource Main}" Content="Install VB-CABLE" Click="Cable_Click" HorizontalAlignment="Left" Margin="0,14,0,0"/>

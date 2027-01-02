@@ -15,6 +15,18 @@ Windows has no simple way to change what other programs play. So the app makes a
 - On a stereo speaker, 7.1 only spreads what differs between left and right. Voices and bass stay in the middle.
 - Turning EQ and 7.1 off, or quitting, restores your default speaker, its volume and its mute. After a crash, the next start does it.
 
+## Game / Chat balance
+
+Windows keeps a volume for every program, the one you see in its volume mixer. The knob lowers it for the chat programs or for all the others, 3 dB per step. It only turns things down, so nothing can distort, and it stops at 30 dB so nobody thinks Discord broke.
+
+Windows also remembers that volume after a program closes. So the app saves the normal volume before it changes anything, and puts it back when the knob returns to even, when you quit, or the next time it sees that program. A change you make in Windows' mixer becomes the new normal.
+
+## Shortcuts and mute
+
+Shortcuts are registered with Windows (`RegisterHotKey`), which tells the app when one is pressed. The app never watches your keyboard. A key used alone, like F8, also works while you hold Ctrl or Shift.
+
+Mute works on the mic itself, so every program loses it. Quitting unmutes it. If you were muted, the next start mutes it again, so an update can't put you on air.
+
 ## Finding your headset
 
 Windows calls most headsets "Speakers", so the app looks for a speaker and a microphone with the same product name, connected by USB or Bluetooth. That leaves out desk speakers, webcams and separate mics. It looks every 3 seconds.
@@ -54,6 +66,8 @@ new("Demon", Semitones: -5, Drive: 2.5f) { Harmony = -12, HarmonyMix = 0.9f, Rev
 |---|---|
 | `Engine.cs` | Chooses devices, decides which streams run, restores your sound afterwards |
 | `Headsets.cs` | Tells headsets from other devices, and notices them being plugged in |
+| `Balance.cs` | The game and chat balance, and each program's volume |
+| `Shortcuts.cs` | Keyboard shortcuts and their beeps |
 | `Pipeline.cs` | Real-time recording and playback, and correcting for devices whose clocks drift apart |
 | `Dsp.cs` | EQ, limiter, 7.1, noise reduction and mic effects |
 | `Demo.cs` | The 7.1 footsteps and the LFE rumble |

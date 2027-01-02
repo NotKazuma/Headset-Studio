@@ -75,6 +75,27 @@ foreach (var p in Presets.Voices.SelectMany(g => g.Voices))
     var d = SurroundDemo.Render([["LFE"], ["C"]], 0.5f); var heard = new float[d.Length / 4]; new Surround { Size = 1 }.Process(d, 8, heard, d.Length / 8); int half = R * 3 / 2;
     Check("LFE demo", Enumerable.Range(0, half).All(i => Enumerable.Range(0, 8).All(c => c == 3 || d[i * 8 + c] == 0)) && heard.Take(half * 2).Max(Math.Abs) is > 0.25f and < 0.9f, $"peak {heard.Take(half * 2).Max(Math.Abs):F2}, and nothing in the other speakers"); }
 
+{   // Game / Chat, with made-up programs.
+    var saved = new Dictionary<string, float>(); int saves = 0; var b = new Balance(saved, () => saves++);
+    var game = new FakeApp("game") { Volume = 0.8f }; var chat = new FakeApp("discord", true) { Volume = 1 }; FakeApp[] all = [game, chat];
+    b.Apply(all, 0); Check("Balance: even touches nothing", saves == 0 && saved.Count == 0 && game.Volume == 0.8f, "nothing saved");
+    b.Apply(all, 4); Check("Balance: chat louder", Math.Abs(Db(game.Volume, 0.8) + 12) < 0.1 && chat.Volume == 1 && saved["game"] == 0.8f, $"game {Db(game.Volume, 0.8):F0} dB, chat untouched");
+    b.Apply(all, -2); Check("Balance: game louder", game.Volume == 0.8f && Math.Abs(Db(chat.Volume, 1) + 6) < 0.1 && !saved.ContainsKey("game"), $"chat {Db(chat.Volume, 1):F0} dB, game back to normal");
+    for (int i = 0; i < 200; i++) b.Apply(all, i % 21 - 10); b.Apply(all, 0); Check("Balance: always comes back exactly", game.Volume == 0.8f && chat.Volume == 1 && saved.Count == 0, $"{game.Volume} and {chat.Volume} after 200 turns");
+    b.Apply(all, 6); float quiet = game.Volume; b.Apply([chat], 0); bool kept = saved.ContainsKey("game"); var again = new FakeApp("game") { Volume = quiet }; b.Apply([again, chat], 0);
+    Check("Balance: a program that closed while quiet is put back", kept && again.Volume == 0.8f && saved.Count == 0, $"{quiet:F2} to {again.Volume}");
+    b.Apply([again], 6); var afterCrash = new Balance(saved, () => { }); var third = new FakeApp("game") { Volume = again.Volume }; afterCrash.Apply([third], 6); bool same = third.Volume == again.Volume; afterCrash.Apply([third], 0); Check("Balance: put back after a crash", same && third.Volume == 0.8f, $"{third.Volume}");
+    var mixer = new FakeApp("music") { Volume = 1 }; b.Apply([mixer], 1); mixer.Volume = 0.3f; b.Apply([mixer], 1); b.Apply([mixer], 0); Check("Balance: a change in Windows is kept", Math.Abs(mixer.Volume - 0.3 / Balance.Gain(1, false)) < 0.01, $"{mixer.Volume:F2}");
+    b.Apply([new FakeApp("gone") { Broken = true }, chat], -10); Check("Balance: a closing program doesn't stop the rest", chat.Volume is > 0.02f and < 0.05f, $"chat {Db(chat.Volume, 1):F0} dB at the end, never silent");
+    string P(string exe) => @"{0.0.0.00000000}.{x}|\Device\HarddiskVolume3\Apps\" + exe + "%b{00000000-0000-0000-0000-000000000000}";
+    Check("Balance: knows chat programs", new[] { "Discord.exe", "DiscordPTB.exe", "ts3client_win64.exe", "ms-teams.exe" }.All(e => AppSound.IsChat(P(e))) && !new[] { "cs2.exe", "brave.exe", "DiscordGame.exe", "Spotify.exe" }.Any(e => AppSound.IsChat(P(e))), "Discord, TeamSpeak, Teams; not games or browsers"); }
+{   string? No(int mods, int key) => new Shortcut(mods, key).Problem;
+    Check("Shortcut: safe keys", No(0, 0x77) == null && No(0, 0x65) == null && No(6, 'M') == null && No(3, 'M') == null && No(1, 'M') == null, "F8, Num 5, Ctrl+Shift+M, Ctrl+Alt+M, Alt+M");
+    Check("Shortcut: keys others need", new[] { (0, (int)'W'), (4, 'W'), (2, 'C'), (0, 0x20), (0, 0x0D), (1, 0x73), (0, 0x7B), (8, 'M') }.All(k => No(k.Item1, k.Item2) != null), "W, Shift+W, Ctrl+C, Space, Enter, Alt+F4, F12, Win+M refused");
+    Check("Shortcut: names", $"{new Shortcut(6, 'M')} {new Shortcut(0, 0x77)} {new Shortcut(0, 0x65)} {new Shortcut(2, 0x6B)}" == "Ctrl+Shift+M F8 Num 5 Ctrl+Num +", $"{new Shortcut(6, 'M')}, {new Shortcut(0, 0x77)}, {new Shortcut(0, 0x65)}, {new Shortcut(2, 0x6B)}");
+    var kept = System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(new Settings { Shortcuts = { ["Mute"] = new(6, 'M') }, AppVolumes = { ["a"] = 0.8f } }))!; Check("Shortcut: saved and loaded", kept.Shortcuts["Mute"] == new Shortcut(6, 'M') && kept.AppVolumes["a"] == 0.8f, $"{kept.Shortcuts["Mute"]}");
+    Check("Shortcut: beep", Cue.Render(true).Max(Math.Abs) is > 0.05f and <= 0.121f && Math.Abs(Cue.Render(false)[^1]) < 0.01, $"peak {Cue.Render(true).Max(Math.Abs):F2}"); }
+
 if (args.Contains("--idle"))
 {   // Cost of each stage while sound plays and after it stops, before and after TinyIsZero.
     foreach (bool fix in new[] { false, true })
@@ -448,3 +469,9 @@ if (args.Contains("--cable16"))
     Check("CABLE In 16ch reaches CABLE Output", pk > 0.0005, $"peak {pk:F5} (sent 0.00100) {p.Error}"); }
 if (args.Contains("--state")) foreach (var d in Audio.List(Audio.Render)) Console.WriteLine($"  {(d.Id == Audio.DefaultId(Audio.Render) ? "*" : " ")} {d.Name} mute={Audio.GetMute(d.Id)} vol={Audio.GetVolume(d.Id):F2}");
 Console.WriteLine(bad == 0 ? "ALL PASSED" : $"{bad} FAILED"); return bad;
+
+class FakeApp(string app, bool chat = false) : IAppSound
+{
+    float volume; public bool Broken; public string App => app; public string Instance { get; } = Guid.NewGuid().ToString(); public bool Chat => chat;
+    public float Volume { get => Broken ? throw new System.Runtime.InteropServices.COMException() : volume; set => volume = value; }
+}

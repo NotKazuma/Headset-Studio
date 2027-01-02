@@ -24,6 +24,15 @@ public class Settings
     public float VoiceLevel { get; set; }
     public float? VoiceBass { get; set; }
     public string Voice { get; set; } = "Normal";
+    /// The effect the shortcut turns on.
+    public string LastVoice { get; set; } = "Demon";
+    /// Game / Chat: -10 is all game, 10 is all chat.
+    public int GameChat { get; set; }
+    /// The normal volume of every program that is turned down right now, or was when it closed.
+    public Dictionary<string, float> AppVolumes { get; set; } = [];
+    /// The mic this app muted. Quitting unmutes it, and the next start mutes it again.
+    public string? MutedMic { get; set; }
+    public Dictionary<string, Shortcut> Shortcuts { get; set; } = [];
     public string? HeadsetId { get; set; }
     public string? MicId { get; set; }
     /// The products those belong to, to find them again in another USB port.
@@ -49,7 +58,8 @@ public class Settings
         {
             var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(Paths.SettingsFile)) ?? new();
             if (s.Custom is not { Length: 3 } || s.Custom.Any(c => c is not { Length: 15 })) s.Custom = new Settings().Custom;
-            s.Voices ??= [];
+            s.Voices ??= []; s.AppVolumes ??= []; s.Shortcuts ??= [];
+            s.GameChat = Math.Clamp(s.GameChat, -Balance.Most, Balance.Most);
             s.RoomSize = Math.Clamp(s.RoomSize, 0, 2);
             return s;
         }

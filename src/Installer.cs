@@ -97,9 +97,9 @@ public static class Installer
                 "Headset Studio", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         if (!CloseRunningApp()) { if (!quiet) MessageBox.Show("Headset Studio is still open. Close it, then uninstall again.", "Headset Studio"); return; }
         if (Paths.TestRoot == null)
-        {   // If the app crashed while EQ was on, give the user their normal sound back before removing it.
+        {   // If the app crashed, give the user their normal sound and mic back before removing it.
             var engine = new Engine(Settings.Load());
-            try { engine.FindDevices(); engine.EndReroute(); } catch (COMException) { }
+            try { engine.FindDevices(); engine.GiveBack(); engine.EndReroute(); } catch (COMException) { }
         }
         File.Delete(Paths.StartMenuLink); File.Delete(Paths.DesktopLink); Updater.CleanUp();
         Paths.SetStartWithWindows(false, "");

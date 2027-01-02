@@ -6,6 +6,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
@@ -32,14 +33,14 @@ public partial class MainWindow : Window
         InitializeComponent();
         engine.Switched += name => Notice?.Invoke("Now using " + name, SwitchedText());
         pages = [PageVolume, PageEq, PageSurround, PageMic, PageSettings];
-        BuildEq(); BuildSurround(); BuildVoices();
+        BuildEq(); BuildSurround(); BuildVoices(); BuildShortcuts(); GameChat.Value = s.GameChat; ShowGameChat();
         EqSwitch.IsChecked = s.EqOn; SurroundSwitch.IsChecked = s.SurroundOn; EncSwitch.IsChecked = s.EncOn; EncSlider.Value = s.Enc;
         ShowGains();
         Try(() => { engine.FindDevices(); if (!preview) engine.EndReroute(); FillDevices(); ReadVolumes(); });
         loading = false;
         Apply(save: false);
         timer.Tick += (_, _) => Tick();
-        if (!preview) timer.Start();
+        if (!preview) { timer.Start(); Try(() => engine.UpdateBalance(true)); ListenForShortcuts(); }
         Closing += (_, e) =>
         {
             StopDemo();
@@ -47,7 +48,7 @@ public partial class MainWindow : Window
             e.Cancel = true; Hide();
             if (!s.TrayTipShown) { s.TrayTipShown = true; if (!preview) Try(s.Save); HiddenToTray?.Invoke(); }
         };
-        Closed += (_, _) => { timer.Stop(); updateTimer.Stop(); if (!preview) Try(s.Save); Try(engine.Dispose); };
+        Closed += (_, _) => { timer.Stop(); hotkeys?.Clear(); updateTimer.Stop(); if (!preview) Try(s.Save); Try(engine.Dispose); };
         IsVisibleChanged += (_, _) => { if (IsVisible) CheckForUpdate(); };
         updateTimer.Tick += (_, _) => { if (IsVisible) CheckForUpdate(); };
         updateTimer.Start();
@@ -160,7 +161,7 @@ public partial class MainWindow : Window
         Bar71.Text = !s.SurroundOn ? "Off" : engine.Real71 ? "Real" : engine.Live ? "Stereo" : "Waiting";
         BarEq.Text = !s.EqOn ? "Off" : engine.Live ? s.EqPreset : "Waiting";
         BarEnc.Text = s.EncOn ? s.Enc + "%" : "Off";
-        BarVoice.Text = s.Voice;
+        BarVoice.Text = MicSwitch.IsChecked == true ? s.Voice : "Muted";
         DeviceName.Text = engine.Headset?.Name ?? "No headset found"; ShowOffer();
         SurroundText.Text = !s.SurroundOn ? "Off. Sound plays in normal stereo." : engine.Real71 ? "Real 7.1 is on. Set your game to 7.1 or surround if it has that option." : engine.Live ? "Only widening stereo right now. The display above says why." : "7.1 isn't running. The display above says why.";
         EqBands.Opacity = s.EqOn ? 1 : 0.45; EncSlider.Opacity = s.EncOn ? 1 : 0.55;
@@ -201,7 +202,7 @@ public partial class MainWindow : Window
         if (++ticks % 3 == 0)
         {
             var before = (engine.Headset, engine.Mic, engine.VirtualSpeaker, engine.VirtualMic, engine.Outputs.Count, engine.Inputs.Count, engine.Offer);
-            engine.FindDevices();
+            engine.FindDevices(); engine.UpdateBalance(true);
             if (before != (engine.Headset, engine.Mic, engine.VirtualSpeaker, engine.VirtualMic, engine.Outputs.Count, engine.Inputs.Count, engine.Offer)) { loading = true; FillDevices(); loading = false; }
         }
         loading = true; ReadVolumes(); loading = false;
@@ -222,13 +223,19 @@ public partial class MainWindow : Window
     {
         if (engine.Headset != null && !HeadVol.IsMouseCaptureWithin) HeadVol.Value = Math.Round(Audio.GetVolume(engine.Headset.Id) * 100);
         if (engine.Mic != null && !MicVol.IsMouseCaptureWithin) MicVol.Value = Math.Round(Audio.GetVolume(engine.Mic.Id) * 100);
+        MicSwitch.IsChecked = !engine.Muted; ShowMicVolume();
     }
     void HeadVol_Changed(object o, RoutedPropertyChangedEventArgs<double> e) { if (!loading && engine.Headset != null) Try(() => Audio.SetVolume(engine.Headset.Id, (float)e.NewValue / 100)); }
-    void MicVol_Changed(object o, RoutedPropertyChangedEventArgs<double> e) { if (!loading && engine.Mic != null) Try(() => Audio.SetVolume(engine.Mic.Id, (float)e.NewValue / 100)); }
+    void ShowMicVolume() { MicVolText.Text = MicSwitch.IsChecked == true ? $"{MicVol.Value:0}%" : "Muted"; MicVol.Opacity = MicSwitch.IsChecked == true ? 1 : 0.55; }
+    void MicSwitch_Click(object o, RoutedEventArgs e) { if (loading) return; if (!preview) Try(() => engine.Muted = MicSwitch.IsChecked != true); ShowMicVolume(); Apply(save: false); }
+    void GameChat_Changed(object o, RoutedPropertyChangedEventArgs<double> e) { if (loading) return; s.GameChat = (int)e.NewValue; ShowGameChat(); if (!preview) Try(() => { s.Save(); engine.UpdateBalance(false); }); }
+    void ShowGameChat() => GameChatText.Text = s.GameChat == 0 ? "Even" : s.GameChat < 0 ? $"Game +{-s.GameChat}" : $"Chat +{s.GameChat}";
+    void MicVol_Changed(object o, RoutedPropertyChangedEventArgs<double> e) { ShowMicVolume(); if (!loading && engine.Mic != null) Try(() => Audio.SetVolume(engine.Mic.Id, (float)e.NewValue / 100)); }
     void EncSlider_Changed(object o, RoutedPropertyChangedEventArgs<double> e) { if (!loading) { s.Enc = (int)e.NewValue; Apply(); } }
     void Enc_Click(object o, RoutedEventArgs e) { if (loading) return; s.EncOn = EncSwitch.IsChecked == true; Apply(); }
     async void Teach_Click(object o, RoutedEventArgs e)
     {
+        if (MicSwitch.IsChecked != true) { TeachText.Text = "Your microphone is muted. Turn it on first, then teach it."; return; }
         TeachButton.IsEnabled = false; teaching = true; string on = engine.MicKey;
         Try(engine.StartLesson);
         for (int i = 8; i > 0; i--) { TeachText.Text = $"Keep talking, the way you do in Discord... {i}"; await Task.Delay(1000); }
@@ -334,7 +341,7 @@ public partial class MainWindow : Window
     // ---- Mic effects
     void BuildVoices()
     {
-        RadioButton Voice(VoicePreset v) => Tile(v.Name, "Voice", v == Presets.Voice(s.Voice), () => { s.Voice = v.Name; Apply(); });
+        RadioButton Voice(VoicePreset v) => Tile(v.Name, "Voice", v == Presets.Voice(s.Voice), () => { s.Voice = v.Name; if (v != Presets.Normal) s.LastVoice = v.Name; Apply(); }, voiceTiles);
         var normal = Voice(Presets.Normal); normal.Width = 150; normal.Margin = new(0); NormalVoice.Content = normal;
         foreach (var (group, voices) in Presets.Voices)
         {
@@ -346,11 +353,87 @@ public partial class MainWindow : Window
         }
     }
 
-    RadioButton Tile(string text, string group, bool on, Action click)
+    readonly Dictionary<string, RadioButton> voiceTiles = [];
+    RadioButton Tile(string text, string group, bool on, Action click, Dictionary<string, RadioButton>? keep = null)
     {
         var b = new RadioButton { Content = text, GroupName = group, IsChecked = on, Style = (Style)FindResource("Key") };
         b.Checked += (_, _) => { if (!loading) click(); };
+        if (keep != null) keep[text] = b;
         return b;
+    }
+
+    // ---- Keyboard shortcuts
+    static readonly (string Name, string Text, bool Repeat)[] Actions =
+        [("Mute", "Mute my mic", false), ("Effect", "Mic effect on / off", false), ("Surround", "7.1 on / off", false), ("Game", "Game louder", true), ("Chat", "Chat louder", true)];
+    const string ShortcutHelp = "These work inside games. Click one, then press the key you want. Backspace removes it.";
+    readonly Dictionary<string, Button> shortcutKeys = [];
+    Hotkeys? hotkeys;
+    string? setting; // the action waiting for a key
+
+    public bool MicMuted => MicSwitch.IsChecked != true;
+
+    void BuildShortcuts()
+    {
+        ShortcutText.Text = ShortcutHelp;
+        foreach (var (name, text, _) in Actions)
+        {
+            var key = new Button { Style = (Style)FindResource("Push"), Height = 36, Width = 170, Padding = new(8, 0, 8, 0) };
+            AutomationProperties.SetName(key, "Shortcut: " + text);
+            key.Click += (_, _) => { setting = setting == name ? null : name; if (setting != null) hotkeys?.Clear(); else SetShortcuts(); ShortcutText.Text = ShortcutHelp; ShowShortcuts(); };
+            key.LostKeyboardFocus += (_, _) => { if (setting == name) { setting = null; SetShortcuts(); ShowShortcuts(); } };
+            DockPanel.SetDock(key, Dock.Right); shortcutKeys[name] = key;
+            ShortcutRows.Children.Add(new DockPanel { Margin = new(0, 0, 0, 6), Children = { key, new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center } } });
+        }
+        PreviewKeyDown += Shortcut_KeyDown;
+        ShowShortcuts();
+    }
+    void ShowShortcuts() { foreach (var (name, key) in shortcutKeys) key.Content = setting == name ? "Press a key..." : s.Shortcuts.GetValueOrDefault(name)?.ToString() ?? "Not set"; }
+
+    void Shortcut_KeyDown(object o, KeyEventArgs e)
+    {
+        if (setting is not { } name) return;
+        var key = e.Key == Key.System ? e.SystemKey : e.Key; e.Handled = true;
+        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin) return;
+        string said = ShortcutHelp;
+        if (key is Key.Back or Key.Delete) s.Shortcuts.Remove(name);
+        else if (key != Key.Escape)
+        {
+            var wanted = new Shortcut((int)Keyboard.Modifiers, KeyInterop.VirtualKeyFromKey(key));
+            if (wanted.Problem is { } problem) { ShortcutText.Text = problem; return; } // keep waiting for a better one
+            foreach (var other in s.Shortcuts.Where(x => x.Value == wanted).Select(x => x.Key).ToList()) s.Shortcuts.Remove(other);
+            s.Shortcuts[name] = wanted;
+        }
+        setting = null;
+        if (SetShortcuts().Contains(name)) { said = $"{s.Shortcuts[name]} is already used by another program. Pick another key."; s.Shortcuts.Remove(name); }
+        ShortcutText.Text = said; ShowShortcuts(); Apply();
+    }
+
+    List<string> SetShortcuts() => hotkeys?.Set(Actions.Where(a => s.Shortcuts.ContainsKey(a.Name)).Select(a => (a.Name, s.Shortcuts[a.Name], a.Repeat))) ?? [];
+
+    void ListenForShortcuts()
+    {
+        var window = new System.Windows.Interop.WindowInteropHelper(this).EnsureHandle(); // exists even while hidden in the tray
+        System.Windows.Interop.HwndSource.FromHwnd(window).AddHook((IntPtr _, int message, IntPtr id, IntPtr _, ref bool handled) =>
+        {
+            if (message == Hotkeys.Message && hotkeys?.Name((int)id) is { } name) { handled = true; Shortcut_Pressed(name); }
+            return IntPtr.Zero;
+        });
+        hotkeys = new(window);
+        if (SetShortcuts() is { Count: > 0 } taken) ShortcutText.Text = $"Another program has taken {string.Join(" and ", taken.Select(n => s.Shortcuts[n]))}. Pick another key.";
+    }
+
+    void Shortcut_Pressed(string name)
+    {
+        bool on = true;
+        switch (name)
+        {
+            case "Mute": MicSwitch.IsChecked = on = MicSwitch.IsChecked != true; break;
+            case "Effect": on = Presets.Voice(s.Voice) == Presets.Normal; (voiceTiles.GetValueOrDefault(on ? s.LastVoice : Presets.Normal.Name) ?? voiceTiles[Presets.Normal.Name]).IsChecked = true; break;
+            case "Surround": SurroundSwitch.IsChecked = on = SurroundSwitch.IsChecked != true; break;
+            case "Game": GameChat.Value = Math.Max(GameChat.Minimum, GameChat.Value - 1); return;
+            case "Chat": GameChat.Value = Math.Min(GameChat.Maximum, GameChat.Value + 1); return;
+        }
+        if (engine.Headset != null) Cue.Play(engine.Headset.Id, on);
     }
 
     // ---- Settings

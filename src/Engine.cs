@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 namespace HeadsetStudio;
 
@@ -43,6 +44,7 @@ public sealed class Engine(Settings s) : IDisposable
         PickHeadset();
         if (watch.Check(found.Select(h => h.Name), s.HeadsetName) is { } name && s.Headsets.GetValueOrDefault(name)) { Use(found.First(h => h.Name == name)); Switched?.Invoke(name); }
         Offer = found.FirstOrDefault(h => h.Speaker.Id != Headset?.Id && !s.Headsets.ContainsKey(h.Name));
+        KeepMuted();
         KeepOldVoice();
         PickVirtualMic();
         VirtualSpeaker = Outputs.FirstOrDefault(d => d.Id == s.SpeakerRouteId) ?? AutoSpeaker();
@@ -93,6 +95,43 @@ public sealed class Engine(Settings s) : IDisposable
 
     /// The headset this output belongs to, if it is one.
     public FoundHeadset? HeadsetOf(AudioDevice output) => found.FirstOrDefault(h => h.Speaker.Id == output.Id);
+
+    // ---- Mic mute
+    /// Mutes the mic in Windows, so every program loses it, not only the ones that use VB-CABLE.
+    public bool Muted
+    {
+        get => Mic != null && Audio.GetMute(Mic.Id);
+        set { if (Mic == null) return; s.MutedMic = mutedNow = value ? Mic.Id : null; s.Save(); Audio.SetMute(Mic.Id, value); }
+    }
+
+    /// Someone who muted themselves must stay muted when the app restarts or the headset changes.
+    string? mutedNow;
+    void KeepMuted()
+    {
+        if (s.MutedMic == null || Mic == null) return;
+        if (mutedNow == Mic.Id) { if (!Audio.GetMute(Mic.Id)) { mutedNow = s.MutedMic = null; s.Save(); } return; } // unmuted in Windows
+        string old = s.MutedMic; Audio.SetMute(Mic.Id, true); mutedNow = Mic.Id;
+        if (old != Mic.Id) { s.MutedMic = Mic.Id; s.Save(); Unmute(old); }
+    }
+    void Unmute(string id) { if (Inputs.Any(d => d.Id == id)) try { Audio.SetMute(id, false); } catch (COMException) { } }
+
+    // ---- Game / Chat
+    readonly Balance balance = new(s.AppVolumes, s.Save);
+    List<IAppSound> sounds = [];
+    /// look: also find programs that started since the last time. Costs nothing while the knob is in the middle.
+    public void UpdateBalance(bool look)
+    {
+        if (s.GameChat == 0 && s.AppVolumes.Count == 0) { sounds = []; return; }
+        if (look || sounds.Count == 0) sounds = AppSound.On(Outputs.Where(d => !d.Name.Contains("CABLE")));
+        balance.Apply(sounds, s.GameChat);
+    }
+
+    /// Gives programs their volume back and unmutes the mic. The settings keep both, for the next start.
+    public void GiveBack()
+    {
+        if (s.AppVolumes.Count > 0) balance.Apply(AppSound.On(Outputs), 0);
+        if (s.MutedMic != null) { Unmute(s.MutedMic); mutedNow = null; }
+    }
 
     bool IsCable(string? id) => Outputs.Any(d => d.Id == id && d.Name.Contains("CABLE"));
 
@@ -238,7 +277,7 @@ public sealed class Engine(Settings s) : IDisposable
             mic?.Dispose(); micKey = key;
             mic = key == "" ? null : new Pipeline(Mic!.Id, false, 1, [.. outs], Microphone);
         }
-        MicStatus = Mic == null ? "Headset microphone not found. Choose it in Settings." :
+        MicStatus = Muted ? "Your microphone is muted. Nobody can hear you." : Mic == null ? "Headset microphone not found. Choose it in Settings." :
             mic?.Error is { } e ? (e.Contains("8889000A") ? "Another program has locked the mic or VB-CABLE. Retrying." : "Mic error, retrying: " + e) :
             VirtualMic != null ? "In Discord or your game, choose \"CABLE Output\" as the microphone. Keep this app open while you talk." :
             Monitor ? "You're hearing your processed voice. Other apps still hear your normal mic." :
@@ -253,5 +292,5 @@ public sealed class Engine(Settings s) : IDisposable
         for (int i = 0; i < n; i++) output[i * 2] = output[i * 2 + 1] = input[i];
     }
 
-    public void Dispose() { play?.Dispose(); mic?.Dispose(); play = mic = null; EndReroute(); }
+    public void Dispose() { play?.Dispose(); mic?.Dispose(); play = mic = null; GiveBack(); EndReroute(); }
 }

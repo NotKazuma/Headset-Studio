@@ -51,6 +51,7 @@ public partial class App : Application
         quit = Listen("Quit", main.Quit);
         SessionEnding += (_, _) => main.Quit(); // restores the normal sound device before Windows shuts down
         AddTray();
+        if (main.MicMuted) tray!.ShowBalloonTip(5000, "Your microphone is still muted", "Turn it on in Headset Studio, or with your shortcut.", Forms.ToolTipIcon.None);
         if (!Has("--tray")) main.Show();
     }
 
